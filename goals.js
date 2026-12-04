@@ -274,6 +274,12 @@ function goalRow(user, goal) {
         + formatShort(Math.abs(p.perDay - p.was)) + (up ? ' more' : ' less'));
     }
   }
+  // While the nightly fetch is behind, the days left start before today and their hours aren't counted yet. Say so,
+  // rather than let "for 10 days" quietly include days that have passed.
+  const today = groupToday();
+  if (!reached && p.firstLeft < today) {
+    need.append(' from ' + dayLabel(p.firstLeft) + ' · ' + hoursOf(p.firstLeft, addDays(today, -1)) + ' aren’t in yet');
+  }
 
   row.append(line, progressBar(p.logged / goal.minutes, reached), need);
   if (why) row.appendChild(why);
@@ -291,26 +297,31 @@ function emptyRow(user, kind) {
   return row;
 }
 
+// "Sun 22 Nov’s hours", "the hours of 21–22 Nov": days that data.json doesn't have yet.
+function hoursOf(first, last) {
+  return first === last ? dayLabel(first) + '’s hours' : 'the hours of ' + shortRange(first, last);
+}
+
 // "⏳ waiting for Sun 22 Nov’s hours": the goal's days that data.json doesn't have yet.
 function waitingNote(goal) {
-  const first = maxDate(goal.start, addDays(dataEnd, 1));
-  const days = first === goal.end ? dayLabel(goal.end) + '’s hours' : 'the hours of ' + shortRange(first, goal.end);
-  return el('span', 'waiting', '⏳ waiting for ' + days);
+  return el('span', 'waiting', '⏳ waiting for ' + hoursOf(maxDate(goal.start, addDays(dataEnd, 1)), goal.end));
 }
 
 // A finished goal: its final total, ✓ or ✗ and by how much, and a Delete button. A goal ends at midnight but its last
-// day's hours come with the nightly fetch hours later; until then it waits for them rather than show a wrong ✗.
+// day's hours come with the nightly fetch later. Hours still to come can only add, so a goal already met shows its ✓
+// at once ("so far"); one not met yet waits for them rather than show a ✗ that may be wrong.
 function pastRow(user, goal) {
   const logged = loggedMinutes(user, goal.start, goal.end);
   const met = logged >= goal.minutes;
+  const waiting = goal.end > dataEnd;
   const item = el('li', 'past-goal');
   const text = el('span', 'past-text');
   text.append(
     el('span', 'goal-name', goalName(user, goal)),
     ' ' + formatMinutes(logged) + ' / ' + formatMinutes(goal.minutes) + ' ',
-    goal.end > dataEnd
-      ? waitingNote(goal)
-      : el('span', met ? 'met' : 'missed', (met ? '✓ +' : '✗ −') + formatMinutes(Math.abs(logged - goal.minutes)))
+    met ? el('span', 'met', '✓ +' + formatMinutes(logged - goal.minutes) + (waiting ? ' so far' : ''))
+      : waiting ? waitingNote(goal)
+      : el('span', 'missed', '✗ −' + formatMinutes(goal.minutes - logged))
   );
   const del = el('button', 'btn btn-danger btn-small', 'Delete');
   del.type = 'button';

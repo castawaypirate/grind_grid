@@ -8,3 +8,8 @@ compatibility_date = "2026-11-01"
 name = "PASSCODE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# Starts the nightly fetch (scheduled in notes-worker.js) at 22:07 UTC: 00:07 in Athens in winter, 01:07 in summer,
+# so the day before is over there either way. Cron times here are always UTC.
+[triggers]
+crons = ["7 22 * * *"]

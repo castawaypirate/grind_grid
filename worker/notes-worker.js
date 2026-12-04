@@ -8,7 +8,10 @@ import {
   groupToday, addDays, daysInRange, weekStartOf, monthEndOf, addMonths
 } from '../common.js';
 
-const CONTENTS_URL = 'https://api.github.com/repos/castawaypirate/grind_grid/contents/';
+const REPO_API_URL = 'https://api.github.com/repos/castawaypirate/grind_grid';
+const CONTENTS_URL = REPO_API_URL + '/contents/';
+// The workflow that fetches data.json every night; the worker starts it (see scheduled below).
+const FETCH_WORKFLOW_URL = REPO_API_URL + '/actions/workflows/fetch.yml/dispatches';
 const BRANCH = 'main';
 const USERNAMES = new Set(['castawaypirate', 'barbalias', 'Spl4sssh', 'jimmy_hawkins']);
 const MAX_NOTE_LENGTH = 200;
@@ -329,5 +332,17 @@ export default {
       console.error(err.message);
       return json(request, 502, { error: 'Could not reach GitHub' });
     }
+  },
+
+  // The cron trigger in wrangler.toml: starts the nightly fetch on time, which GitHub's own schedule often didn't.
+  // random_delay keeps the random wait before the requests to lifeofdiscipline.com. GITHUB_TOKEN needs the Actions
+  // permission (read and write) for this. If it fails, fetch.yml's backup schedule fetches later that morning.
+  async scheduled(_controller, env) {
+    const res = await fetch(FETCH_WORKFLOW_URL, {
+      method: 'POST',
+      headers: { ...githubHeaders(env), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: BRANCH, inputs: { random_delay: 'true' } })
+    });
+    if (!res.ok) throw new Error('Starting the nightly fetch failed: HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
   }
 };

@@ -1,4 +1,8 @@
+const fs = require('fs');
+
 const USER_AGENT = 'GrindGrid/1.0 (github.com/castawaypirate/grind_grid)';
+// The nightly run waits a random 0-4 hours before fetching, so lifeofdiscipline.com doesn't see the requests at the
+// same minute every night (we don't want to get blocked). Manual runs and the backup run don't wait (fetch.yml).
 const SLEEP_MIN = 0;
 const SLEEP_MAX = 240;
 const RETRY_DELAY_MS = 30000;
@@ -113,7 +117,29 @@ function processHabit(username, displayName, habit, globalStart, globalEnd) {
   return { username, displayName, habitTitle: habit.title.trim(), dailyMinutes };
 }
 
+// The last day data.json has, or null when there is no readable data.json.
+function savedEndDate() {
+  try {
+    return JSON.parse(fs.readFileSync('data.json', 'utf8')).endDate || null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function main() {
+  // The backup run (ONLY_IF_BEHIND, from fetch.yml's schedule) only fetches when the nightly run didn't bring
+  // data.json up to the last finished day, so on a normal night it sends no requests at all.
+  if (process.env.ONLY_IF_BEHIND === 'true') {
+    const have = savedEndDate();
+    const want = lastFinishedDayUTC().toISOString().slice(0, 10);
+    if (have && have >= want) {
+      console.log(`data.json already reaches ${have}, the last finished day: nothing to fetch`);
+      return;
+    }
+    // Shown on the run's page: the nightly run the worker starts didn't happen or failed.
+    console.log(`::warning::data.json ${have ? 'stops at ' + have : 'is missing'}, not ${want}: the nightly run didn't update it, so this backup run does`);
+  }
+
   if (process.env.SKIP_SLEEP !== 'true') await randomSleep(SLEEP_MIN, SLEEP_MAX);
   const rawResults = await Promise.all(USERS.map(async u => {
     try {
@@ -165,7 +191,6 @@ async function main() {
     processHabit(u.username, u.displayName, u.habit, globalStart, globalEnd)
   );
 
-  const fs = require('fs');
   fs.writeFileSync('data.json', JSON.stringify({
     updatedAt: new Date().toISOString(),
     startDate: globalStart.toISOString().slice(0, 10),

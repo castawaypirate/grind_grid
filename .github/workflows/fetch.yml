@@ -1,13 +1,26 @@
 name: Update Grind Grid Data
 
+# The worker starts the nightly run at 22:07 UTC (worker/wrangler.toml) with random_delay, because GitHub's own schedule
+# often started it hours late. The schedule here is only a backup: it fetches only if data.json is still behind. It is
+# off the hour on purpose, as GitHub delays (and sometimes drops) scheduled runs most at the start of an hour.
 on:
   schedule:
-    - cron: '0 22 * * *'
+    - cron: '17 4 * * *'
   workflow_dispatch:
+    inputs:
+      random_delay:
+        description: Wait a random 0-4 hours before fetching (the nightly run does)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
   issues: write
+
+# One run at a time: a run that starts while another is going waits for it, so two never push data.json at once.
+concurrency:
+  group: fetch-data
+  cancel-in-progress: false
 
 env:
   FAILURE_ISSUE_TITLE: Nightly data fetch failed
@@ -23,7 +36,9 @@ jobs:
       - run: node fetch-data.js 2>&1 | tee fetch.log
         shell: bash
         env:
-          SKIP_SLEEP: ${{ github.event_name == 'workflow_dispatch' }}
+          # Only the nightly run the worker starts waits; a manual run (random_delay unticked) and the backup don't.
+          SKIP_SLEEP: ${{ !inputs.random_delay }}
+          ONLY_IF_BEHIND: ${{ github.event_name == 'schedule' }}
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'

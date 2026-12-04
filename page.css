@@ -1,0 +1,50 @@
+/* The parts every page shares: the page itself, the back link and headings, the error box, the date bar, charts,
+   buttons and the toast. A page's own <style> comes after this, so it keeps its width and anything only it has, and
+   can adjust these. Needs theme.css for the colors. */
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);padding:2rem 1rem}
+.nav{text-align:center;margin-bottom:1.5rem}
+.nav a{color:var(--muted);text-decoration:none;font-size:0.9rem}
+.nav a:hover{color:var(--text)}
+h1{font-size:1.75rem;font-weight:700;text-align:center}
+.subtitle{text-align:center;color:var(--muted);margin-bottom:0.5rem;font-size:0.9rem}
+.updated{text-align:center;color:var(--muted);margin-bottom:1rem;font-size:0.8rem}
+.error{text-align:center;padding:2rem;color:var(--error-text);background:var(--error-bg);border-radius:8px;border:1px solid var(--error-border)}
+
+/* The date range bar (charts, 1440 Shots, challenge). */
+.range-picker{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:1.5rem;background:var(--surface);padding:14px 20px;border-radius:12px;border:1px solid var(--border)}
+.range-picker label{color:var(--muted);font-size:0.9rem;display:flex;align-items:center;gap:6px}
+.range-picker input[type=date]{background:var(--input-bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.9rem;font-family:inherit}
+.range-picker input[type=date]:focus{outline:none;border-color:var(--accent)}
+.range-picker button{background:var(--accent);color:white;border:none;border-radius:6px;padding:7px 18px;font-size:0.9rem;cursor:pointer;font-weight:600}
+.range-picker button:hover{background:var(--accent-hover)}
+.range-label{text-align:center;color:var(--muted);font-size:0.85rem;margin-bottom:1rem}
+
+/* A chart with its title and legend (charts, 1440 Shots). */
+.chart-wrapper{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1.5rem;margin-bottom:2rem}
+.chart-title{font-size:1.1rem;font-weight:600;margin-bottom:1rem;text-transform:capitalize}
+/* Chart.js sizes the chart to this box, so it must hold only the canvas. */
+.chart-box{position:relative;height:450px}
+.chart-legend{display:flex;flex-wrap:nowrap;align-items:center;gap:4px 8px;margin-bottom:12px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.chart-legend label{display:inline-flex;align-items:center;gap:5px;padding:2px 5px;border-radius:6px;font-size:11px;color:var(--text-soft);cursor:pointer;user-select:none;white-space:nowrap;transition:opacity .15s,background .15s}
+.chart-legend label:hover{background:var(--surface-alt)}
+.chart-legend input{width:13px;height:13px;margin:0;cursor:pointer}
+.chart-legend .legend-line{width:18px;height:0;flex:none;border-top:2px solid currentColor}
+.chart-legend .legend-line.dashed{border-top-style:dashed}
+.chart-legend label.off{opacity:.4}
+.chart-legend label.off .legend-text{text-decoration:line-through}
+
+/* Buttons (calendar, goals). Each page sets how a disabled one looks. */
+.btn{border:none;border-radius:6px;padding:7px 14px;font-size:0.9rem;font-family:inherit;font-weight:600;cursor:pointer}
+.btn:disabled{cursor:default}
+.btn[hidden]{display:none}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:not(:disabled):hover{background:var(--accent-hover)}
+.btn-secondary{background:var(--surface-alt);color:var(--text)}
+.btn-secondary:not(:disabled):hover{background:var(--surface-hover)}
+.btn-danger{background:var(--surface);color:var(--error-text);border:1px solid var(--error-border)}
+.btn-danger:not(:disabled):hover{background:var(--error-bg)}
+
+/* The message at the bottom when something couldn't be saved (showToast in common.js). */
+#toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:1001;max-width:calc(100vw - 2rem);padding:8px 14px;background:#7f1d1d;border-radius:6px;color:#fff;font:bold 13px 'Courier New',Courier,monospace}
+#toast[hidden]{display:none}

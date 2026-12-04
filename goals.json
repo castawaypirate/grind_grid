@@ -1,4 +1,13 @@
 {
+  "Spl4sssh": [
+    {
+      "id": "a04a3d38",
+      "kind": "month",
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "minutes": 10800
+    }
+  ],
   "castawaypirate": [
     {
       "id": "c28306b8",

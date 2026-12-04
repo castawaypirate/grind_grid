@@ -22,15 +22,13 @@ const USERS = [
 // Hours a day. The pages make the weekly goal 7 days of it and each month's goal that month's days of it.
 const GOALS = { daily: 5 };
 
-// The group's time zone (common.js has the same setting). data.json stops at the last day that is over there,
+// The group's time zone, set in common.js. data.json stops at the last day that is over there,
 // so the charts never end on a half-logged day; that day is picked up by the next run.
-const GROUP_TIME_ZONE = 'Europe/Athens';
+// groupToday() is the date there, the same "today" the pages and the worker use.
+const { GROUP_TIME_ZONE, groupToday, addDays, utcDate } = require('./common.js');
 
 function lastFinishedDayUTC() {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: GROUP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const d = new Date(today + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d;
+  return utcDate(addDays(groupToday(), -1));
 }
 
 function startOfCurrentYearUTC() {

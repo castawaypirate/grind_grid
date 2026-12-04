@@ -1,6 +1,13 @@
 // Saves day notes (notes.json), meetings (meetings.json) and goals (goals.json) in the repo, so the GitHub key never reaches a browser.
 // Secrets (set with `wrangler secret put`): GITHUB_TOKEN, NOTES_PASSCODE.
 // PASSCODE_LIMITER (wrangler.toml) caps passcode attempts, so the passcode can't be found by trying many.
+// The custom goal limits and the date helpers are the pages' own, from common.js (wrangler bundles it in), so the worker
+// and the goals page agree on them; groupToday() is the date in the group's time zone, also set there.
+import {
+  MAX_CUSTOM_GOALS, CUSTOM_MONTHS_AHEAD,
+  groupToday, addDays, daysInRange, weekStartOf, monthEndOf, addMonths
+} from '../common.js';
+
 const CONTENTS_URL = 'https://api.github.com/repos/castawaypirate/grind_grid/contents/';
 const BRANCH = 'main';
 const USERNAMES = new Set(['castawaypirate', 'barbalias', 'Spl4sssh', 'jimmy_hawkins']);
@@ -8,10 +15,6 @@ const MAX_NOTE_LENGTH = 200;
 const MAX_SAVE_ATTEMPTS = 3;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const GOAL_KINDS = new Set(['week', 'month', 'custom']);
-const MAX_CUSTOM_GOALS = 3;
-const CUSTOM_MONTHS_AHEAD = 3;
-// The group's time zone (common.js and fetch-data.js have the same setting): "this week" and "today" are its days.
-const GROUP_TIME_ZONE = 'Europe/Athens';
 const ALLOWED_ORIGIN = /^(https:\/\/castawaypirate\.github\.io|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 
 function corsHeaders(request) {
@@ -193,36 +196,6 @@ async function handleMeetingSave(request, env) {
 // goals.json is { username: [{ id, kind, start, end, minutes }] }: reach minutes logged from start to end (both
 // included). A week goal runs Monday to Sunday, a month goal 1st to last; a custom one from any start to a deadline.
 
-function addDays(dateStr, days) {
-  const d = new Date(dateStr + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-function groupToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: GROUP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-}
-
-function weekStartOf(dateStr) {
-  return addDays(dateStr, -((new Date(dateStr + 'T00:00:00Z').getUTCDay() + 6) % 7));
-}
-
-function monthEndOf(dateStr) {
-  const [y, m] = dateStr.split('-').map(Number);
-  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-}
-
-// The same day some months later, or that month's last day when it is shorter (31 Aug + 3 months = 30 Nov).
-function addMonths(dateStr, months) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
-}
-
-function daysInRange(start, end) {
-  return Math.round((new Date(end + 'T00:00:00Z') - new Date(start + 'T00:00:00Z')) / 86400000) + 1;
-}
-
 // Thrown inside a goals change: a request that doesn't fit the goals on the server (status 409) or is wrong (400).
 class GoalError extends Error {
   constructor(status, message) {
@@ -232,7 +205,7 @@ class GoalError extends Error {
 }
 
 // Checks a goal from the browser and returns it as stored (without id), or throws a GoalError.
-// Week and month goals can only be set for the current ones; a custom deadline is today up to 3 months ahead.
+// Week and month goals can only be set for the current ones; a custom deadline is today up to CUSTOM_MONTHS_AHEAD ahead.
 function checkGoal(goal, today) {
   const { kind, start, end, minutes } = goal || {};
   if (!GOAL_KINDS.has(kind)) throw new GoalError(400, 'Invalid goal kind');
@@ -240,7 +213,7 @@ function checkGoal(goal, today) {
   if (kind === 'week' && (start !== weekStartOf(today) || end !== addDays(start, 6))) throw new GoalError(400, 'A week goal is for this week');
   if (kind === 'month' && (start !== today.slice(0, 8) + '01' || end !== monthEndOf(today))) throw new GoalError(400, 'A month goal is for this month');
   if (kind === 'custom' && (start > today || end < today || end > addMonths(today, CUSTOM_MONTHS_AHEAD))) {
-    throw new GoalError(400, 'A custom goal starts by today and ends today to 3 months ahead');
+    throw new GoalError(400, 'A custom goal starts by today and ends today to ' + CUSTOM_MONTHS_AHEAD + ' months ahead');
   }
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > daysInRange(start, end) * 1440) throw new GoalError(400, 'Invalid goal hours');
   return { kind, start, end, minutes };

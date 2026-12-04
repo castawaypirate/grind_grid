@@ -145,7 +145,7 @@ function renderChart(canvas, labels, data, goals, legendEl, user, startIdx) {
             { dataset: 0, name: 'Daily', hours: data.daily[i], goal: goals.daily, track: true },
             // The lines show each week's and month's total; the label shows how far along that day was.
             {
-              dataset: 2, name: 'Week ' + isoWeek(date), hours: data.weekSoFar[i], goal: weeklyGoal, track: true,
+              dataset: 2, name: 'Week ' + isoWeekOf(toDateStr(date)), hours: data.weekSoFar[i], goal: weeklyGoal, track: true,
               total: data.weeklyLine[i], totalLabel: data.weekDone[i] ? 'Week total' : 'Week total so far'
             },
             {

@@ -2,8 +2,6 @@
 // A goal is { id, kind, start, end, minutes }: reach `minutes` logged from start to end, both days included
 // (goals.json, saved through the worker). Days count in the group's time zone, like data.json.
 const GOALS_LOAD_TIMEOUT_MS = 5000;
-const MAX_CUSTOM_GOALS = 3;
-const CUSTOM_MONTHS_AHEAD = 3;
 const WEEK_SUGGESTIONS = 8;
 const MONTH_SUGGESTIONS = 6;
 const DAY_MINUTES = 1440;
@@ -32,35 +30,7 @@ let dataEnd = null;
 let goalForm = null;
 let goalBoxEls = null;
 
-// --- Dates (YYYY-MM-DD strings, which compare in date order) ---
-
-function addDays(dateStr, days) {
-  return toDateStr(new Date(utcDate(dateStr).getTime() + days * DAY_MS));
-}
-
-function daysInRange(start, end) {
-  return Math.round((utcDate(end) - utcDate(start)) / DAY_MS) + 1;
-}
-
-function groupToday() {
-  return dateStrAt(Date.now(), GROUP_TIME_ZONE);
-}
-
-function weekStartOf(dateStr) {
-  return addDays(dateStr, -((utcDate(dateStr).getUTCDay() + 6) % 7));
-}
-
-function monthEndOf(dateStr) {
-  const d = utcDate(dateStr);
-  return toDateStr(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)));
-}
-
-// The same day some months later, or that month's last day when it is shorter (31 Aug + 3 months = 30 Nov).
-function addMonths(dateStr, months) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
-  return toDateStr(new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))));
-}
+// --- Dates (YYYY-MM-DD strings, which compare in date order; the shared helpers are in common.js) ---
 
 const minDate = (a, b) => (a < b ? a : b);
 const maxDate = (a, b) => (a > b ? a : b);
@@ -111,12 +81,6 @@ function dayLabel(dateStr) {
 function monthName(dateStr) {
   const sameYear = dateStr.slice(0, 4) === groupToday().slice(0, 4);
   return utcDate(dateStr).toLocaleDateString('en-GB', { month: 'long', year: sameYear ? undefined : 'numeric', timeZone: 'UTC' });
-}
-
-function isoWeekOf(dateStr) {
-  const t = utcDate(dateStr);
-  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / DAY_MS + 1) / 7);
 }
 
 // The user's first day with time logged: a custom goal counting from it (or earlier) is "all-time".

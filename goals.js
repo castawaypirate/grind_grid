@@ -768,6 +768,19 @@ function goalEditor(user, kind, customId) {
   return parts;
 }
 
+// Sends a change made in the popup. Until the server answers, the form and tabs can't be used, so another click on
+// Save can't send it again (each extra Save of a new custom goal added another copy of it).
+async function sendFromGoalBox(username, change) {
+  const { tabs, body } = getGoalBoxEls();
+  const focused = document.activeElement;
+  tabs.inert = body.inert = true;
+  const message = await sendGoalChange(username, change);
+  tabs.inert = body.inert = false;
+  // Inert controls lose focus; give it back to the button that was pressed if it's still there (the save failed).
+  if (focused && body.contains(focused)) focused.focus();
+  return message;
+}
+
 async function saveGoal(user, kind, existing, form) {
   const { status } = getGoalBoxEls();
   const goal = { kind, start: form.start, end: form.end, minutes: form.minutes };
@@ -775,7 +788,7 @@ async function saveGoal(user, kind, existing, form) {
 
   status.textContent = 'Saving…';
   const open = goalForm;
-  const message = await sendGoalChange(user.username, { action: 'set', goal });
+  const message = await sendFromGoalBox(user.username, { action: 'set', goal });
   renderGoals();
   if (goalForm !== open) return;
   if (message) {
@@ -825,7 +838,7 @@ async function deleteGoal(goal) {
   const { status } = getGoalBoxEls();
   status.textContent = 'Deleting…';
   const open = goalForm;
-  const message = await sendGoalChange(user.username, { action: 'delete', id: goal.id });
+  const message = await sendFromGoalBox(user.username, { action: 'delete', id: goal.id });
   renderGoals();
   if (goalForm !== open) return;
   if (message) {

@@ -7,29 +7,14 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="page.css">
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);padding:2rem 1rem}
 .container{max-width:760px;margin:0 auto}
-.nav{text-align:center;margin-bottom:1.5rem}
-.nav a{color:var(--muted);text-decoration:none;font-size:0.9rem}
-.nav a:hover{color:var(--text)}
-h1{font-size:1.75rem;font-weight:700;text-align:center}
-.subtitle{text-align:center;color:var(--muted);margin-bottom:0.5rem;font-size:0.9rem}
-.updated{text-align:center;color:var(--muted);margin-bottom:1.5rem;font-size:0.8rem}
+.updated{margin-bottom:1.5rem}
 .read-only{text-align:center;color:var(--muted);font-size:0.85rem;margin-bottom:1rem}
 .read-only[hidden]{display:none}
-.error{text-align:center;padding:2rem;color:var(--error-text);background:var(--error-bg);border-radius:8px;border:1px solid var(--error-border)}
-.btn{border:none;border-radius:6px;padding:7px 14px;font-size:0.9rem;font-family:inherit;font-weight:600;cursor:pointer}
-.btn:disabled{cursor:default;opacity:.55}
-.btn-primary{background:var(--accent);color:#fff}
-.btn-primary:not(:disabled):hover{background:var(--accent-hover)}
-.btn-secondary{background:var(--surface-alt);color:var(--text)}
-.btn-secondary:not(:disabled):hover{background:var(--surface-hover)}
-.btn-danger{background:var(--surface);color:var(--error-text);border:1px solid var(--error-border)}
-.btn-danger:not(:disabled):hover{background:var(--error-bg)}
+.btn:disabled{opacity:.55}
 .btn-small{padding:4px 10px;font-size:0.8rem}
-.btn[hidden]{display:none}
 
 .goal-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:16px}
 .goal-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
@@ -65,6 +50,8 @@ h1{font-size:1.75rem;font-weight:700;text-align:center}
 
 #goalBox{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;width:680px;max-width:calc(100vw - 2rem);max-height:calc(100vh - 2rem);overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
 #goalBox[hidden],.goal-tabs[hidden],.goal-body[hidden],.goal-unlock[hidden]{display:none}
+/* While a save or delete is on its way (goals.js), the form is greyed out and can't be used. */
+#goalBox [inert]{opacity:.55}
 .box-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .box-title{font-size:1.05rem;font-weight:700}
 .box-close{background:none;border:none;font-size:1.3rem;line-height:1;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:6px}
@@ -111,8 +98,6 @@ h1{font-size:1.75rem;font-weight:700;text-align:center}
 .custom-list li{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border)}
 .custom-name{flex:1;font-size:0.9rem}
 .goal-empty,.goal-hint{color:var(--faint);font-size:0.85rem}
-#toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:1001;max-width:calc(100vw - 2rem);padding:8px 14px;background:#7f1d1d;border-radius:6px;color:#fff;font:bold 13px 'Courier New',Courier,monospace}
-#toast[hidden]{display:none}
 /* The message after saving a goal: fades in at the bottom, fades out by itself. */
 #goalToast{position:fixed;bottom:1.5rem;left:50%;z-index:1001;display:flex;flex-direction:column;gap:2px;width:max-content;max-width:calc(100vw - 2rem);padding:10px 16px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;box-shadow:var(--shadow);color:var(--text);font-size:0.9rem;cursor:pointer;opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .25s ease,transform .25s ease,visibility 0s linear .25s}
 #goalToast.shown{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .25s ease,transform .25s ease,visibility 0s}

@@ -1,11 +1,17 @@
-// Shared by index.html, challenge.html, 1440-shots.html and calendar.html. Needs theme.js.
+// Shared by every page. Needs theme.js.
+// fetch-data.js and worker/notes-worker.js also load this file for the group's settings and the date helpers (see the
+// end), so its top level must run outside a browser too: declare things there, and only touch the page inside functions.
 const DAY_MS = 86400000;
 // v3: the end date can be 'latest'. Ranges saved under v2 had a fixed end date that stopped following new data.
 const STORAGE_KEY = 'grindgrid.dateRange.v3';
-// The group's time zone. Meeting times are wall-clock times there, whoever is viewing.
-// fetch-data.js has the same setting for deciding when a day is over.
+// The group's time zone, set only here. A day, week or month is one there: the pages, the nightly fetch (when a day
+// is over) and the worker (which week or month a goal is for) all count in it. Meeting times are its wall-clock times.
 const GROUP_TIME_ZONE = 'Europe/Athens';
 const GROUP_TIME_ZONE_LABEL = 'Athens time';
+// Custom goals (the goals page offers them, the worker checks them): at most this many running at once, each with a
+// deadline from today up to this many months ahead.
+const MAX_CUSTOM_GOALS = 3;
+const CUSTOM_MONTHS_AHEAD = 3;
 // The worker that saves notes and meetings (worker/notes-worker.js).
 const API_URL = 'https://grind-grid-notes.castawayfocuspirate-a34.workers.dev';
 const PASSCODE_KEY = 'grindgrid.notesPasscode';
@@ -124,6 +130,46 @@ function zonedTime(dateStr, time, timeZone) {
 // A moment's date as YYYY-MM-DD in a time zone (undefined means the viewer's).
 function dateStrAt(ms, timeZone) {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+}
+
+// --- Dates as YYYY-MM-DD strings (they compare in date order), also used by the worker and fetch-data.js ---
+
+// The date in the group's time zone right now.
+function groupToday() {
+  return dateStrAt(Date.now(), GROUP_TIME_ZONE);
+}
+
+function addDays(dateStr, days) {
+  return toDateStr(new Date(utcDate(dateStr).getTime() + days * DAY_MS));
+}
+
+// The number of days from start to end, both included.
+function daysInRange(start, end) {
+  return Math.round((utcDate(end) - utcDate(start)) / DAY_MS) + 1;
+}
+
+// The Monday of the date's week.
+function weekStartOf(dateStr) {
+  return addDays(dateStr, -((utcDate(dateStr).getUTCDay() + 6) % 7));
+}
+
+function monthEndOf(dateStr) {
+  const d = utcDate(dateStr);
+  return toDateStr(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)));
+}
+
+// The same day some months later, or that month's last day when it is shorter (31 Aug + 3 months = 30 Nov).
+function addMonths(dateStr, months) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return toDateStr(new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))));
+}
+
+// The ISO week number: weeks run Monday to Sunday, and week 1 is the one with the year's first Thursday.
+function isoWeekOf(dateStr) {
+  const t = utcDate(dateStr);
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / DAY_MS + 1) / 7);
 }
 
 // Meeting times are the group's wall-clock time, so the same meeting is the same moment for every viewer.
@@ -438,4 +484,12 @@ async function initRangePage({ render, errorEl, onData }) {
   } catch (err) {
     showError(errorEl, err);
   }
+}
+
+// For fetch-data.js (Node) and the worker; a page has no `module`, so this does nothing there.
+if (typeof module !== 'undefined') {
+  module.exports = {
+    GROUP_TIME_ZONE, MAX_CUSTOM_GOALS, CUSTOM_MONTHS_AHEAD,
+    utcDate, groupToday, addDays, daysInRange, weekStartOf, monthEndOf, addMonths
+  };
 }

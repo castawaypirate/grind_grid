@@ -13,12 +13,6 @@ function formatHours(hours) {
   return Math.floor(total / 60) + 'h ' + String(total % 60).padStart(2, '0') + 'm';
 }
 
-function isoWeek(d) {
-  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / DAY_MS + 1) / 7);
-}
-
 function chartTipEl() {
   let tip = document.getElementById('chartTip');
   if (!tip) {

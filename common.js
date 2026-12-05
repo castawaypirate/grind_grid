@@ -1,5 +1,5 @@
 // Shared by every page. Needs theme.js.
-// fetch-data.js and worker/notes-worker.js also load this file for the group's settings and the date helpers (see the
+// fetch-data.js and worker/worker.js also load this file for the group's settings and the date helpers (see the
 // end), so its top level must run outside a browser too: declare things there, and only touch the page inside functions.
 const DAY_MS = 86400000;
 // v3: the end date can be 'latest'. Ranges saved under v2 had a fixed end date that stopped following new data.
@@ -12,7 +12,7 @@ const GROUP_TIME_ZONE_LABEL = 'Athens time';
 // deadline from today up to this many months ahead.
 const MAX_CUSTOM_GOALS = 3;
 const CUSTOM_MONTHS_AHEAD = 3;
-// The worker that saves notes and meetings (worker/notes-worker.js).
+// The worker that saves notes, meetings and goals (worker/worker.js).
 const API_URL = 'https://grind-grid-worker.castawayfocuspirate-a34.workers.dev';
 const PASSCODE_KEY = 'grindgrid.notesPasscode';
 const TOAST_MS = 5000;

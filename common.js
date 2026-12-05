@@ -13,7 +13,7 @@ const GROUP_TIME_ZONE_LABEL = 'Athens time';
 const MAX_CUSTOM_GOALS = 3;
 const CUSTOM_MONTHS_AHEAD = 3;
 // The worker that saves notes and meetings (worker/notes-worker.js).
-const API_URL = 'https://grind-grid-notes.castawayfocuspirate-a34.workers.dev';
+const API_URL = 'https://grind-grid-worker.castawayfocuspirate-a34.workers.dev';
 const PASSCODE_KEY = 'grindgrid.notesPasscode';
 const TOAST_MS = 5000;
 // The worker allows a few passcode tries a minute (worker/wrangler.toml) and answers 429 after that.

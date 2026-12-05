@@ -1,5 +1,5 @@
 name = "grind-grid-worker"
-main = "notes-worker.js"
+main = "worker.js"
 compatibility_date = "2026-11-01"
 
 # Passcode attempts allowed per visitor (by IP address) per minute: /verify and every save count, right or wrong.
@@ -9,7 +9,7 @@ name = "PASSCODE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
-# Starts the nightly fetch (scheduled in notes-worker.js) at 22:07 UTC: 00:07 in Athens in winter, 01:07 in summer,
+# Starts the nightly fetch (scheduled in worker.js) at 22:07 UTC: 00:07 in Athens in winter, 01:07 in summer,
 # so the day before is over there either way. Cron times here are always UTC.
 [triggers]
 crons = ["7 22 * * *"]

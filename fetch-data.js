@@ -138,6 +138,8 @@ async function main() {
     }
     // Shown on the run's page: the nightly run the worker starts didn't happen or failed.
     console.log(`::warning::data.json ${have ? 'stops at ' + have : 'is missing'}, not ${want}: the nightly run didn't update it, so this backup run does`);
+    // fetch.yml opens the "Nightly start failed" issue for this, once the data fetched here is committed.
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'caught_up=true\n');
   }
 
   if (process.env.SKIP_SLEEP !== 'true') await randomSleep(SLEEP_MIN, SLEEP_MAX);

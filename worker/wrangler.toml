@@ -1,4 +1,4 @@
-name = "grind-grid-notes"
+name = "grind-grid-worker"
 main = "notes-worker.js"
 compatibility_date = "2026-11-01"
 
@@ -13,3 +13,8 @@ simple = { limit = 10, period = 60 }
 # so the day before is over there either way. Cron times here are always UTC.
 [triggers]
 crons = ["7 22 * * *"]
+
+# Workers Logs: keeps each run's errors (such as a failed nightly start) to read later in the dashboard.
+# Set here so a deploy keeps it on; without this, `wrangler deploy` can turn off what was set in the dashboard.
+[observability]
+enabled = true

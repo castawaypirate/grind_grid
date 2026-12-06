@@ -3,7 +3,7 @@ const path = require('path');
 
 const ROOT = __dirname;
 const OUTPUT = path.join(ROOT, 'snapshot.md');
-const EXCLUDE_DIRS = new Set(['.git', 'obsidian', 'node_modules']);
+const EXCLUDE_DIRS = new Set(['.git', 'node_modules']);
 const EXCLUDE_FILES = new Set(['snapshot.md', 'LICENSE']);
 
 function isTextFile(filePath) {

@@ -2,7 +2,7 @@
 // Loading it doesn't fetch: main() runs only for `node fetch-data.js`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickHabit, processHabit, historyDrops, lastFinishedDayUTC } = require('../fetch-data.js');
+const { pickHabit, historyMatch, processHabit, historyDrops, lastFinishedDayUTC } = require('../fetch-data.js');
 const { groupToday, addDays } = require('../common.js');
 
 const USER = { username: 'castawaypirate', habit: 'Noodling' };
@@ -18,8 +18,66 @@ test('pickHabit finds the habit by title, ignoring case and spaces around it', (
 
 test('pickHabit: a renamed habit is "Habit not found", listing the user\'s habits', () => {
   assert.throws(() => pickHabit(USER, answer([{ title: ' Reading ' }, { title: 'Gym' }])),
-    { message: /^Habit not found for castawaypirate: .*"Noodling".*"Reading", "Gym"/ });
+    { message: /^Habit not found for castawaypirate: .*"Noodling".*their habits: "Reading", "Gym"/ });
   assert.throws(() => pickHabit(USER, answer([])), { message: /their habits: none/ });
+});
+
+// data.json with castawaypirate's habit saved as "Noodling", 2026-12-01 to 2026-12-10: 10 days, 6 of them logged.
+const history = [60, 0, 90, 45, 0, 120, 30, 0, 0, 75];
+const savedNoodling = {
+  startDate: '2026-12-01',
+  users: [{ username: 'castawaypirate', habitTitle: 'Noodling', dailyMinutes: history }]
+};
+// A habit logging these minutes from 2026-12-01.
+const habitWith = (title, minutes) => ({
+  title,
+  heatmap: minutes.flatMap((value, i) => value ? [{ day: addDays('2026-12-01', i), value }] : [])
+});
+
+test('pickHabit looks for the title in data.json first, then the one in USERS', () => {
+  const renamedBefore = { ...savedNoodling, users: [{ ...savedNoodling.users[0], habitTitle: 'Guitar' }] };
+  const guitar = habitWith('Guitar', history);
+  assert.equal(pickHabit(USER, answer([noodling, guitar]), renamedBefore), guitar);
+  // Fixed by hand in USERS: data.json's title is gone, USERS' is found.
+  assert.equal(pickHabit(USER, answer([habitWith('Reading', [5]), noodling]), renamedBefore), noodling);
+});
+
+test('pickHabit follows a renamed habit by its history', () => {
+  const guitar = habitWith('Guitar', history);
+  const reading = habitWith('Reading', [30, 30, 30, 30, 30, 30, 30, 30, 30, 30]);
+  assert.equal(pickHabit(USER, answer([reading, guitar]), savedNoodling), guitar);
+});
+
+test('pickHabit: a renamed habit still matches with 90% of the logged days the same', () => {
+  // 10 logged days, one of them changed: 90%.
+  const tenDays = { ...savedNoodling, users: [{ ...savedNoodling.users[0], dailyMinutes: [60, 10, 90, 45, 20, 120, 30, 15, 5, 75] }] };
+  const lateLogged = habitWith('Guitar', [60, 10, 90, 45, 20, 120, 30, 15, 5, 100]);
+  assert.equal(pickHabit(USER, answer([lateLogged]), tenDays), lateLogged);
+  // Two of them changed: 80%.
+  const edited = habitWith('Guitar', [60, 10, 90, 45, 20, 120, 30, 15, 50, 100]);
+  assert.throws(() => pickHabit(USER, answer([edited]), tenDays), { message: /^Habit not found/ });
+});
+
+test('pickHabit: a rename is "Habit not found" when no habit, or more than one, has the history', () => {
+  const other = habitWith('Reading', [0, 30, 0, 0, 30]);
+  assert.throws(() => pickHabit(USER, answer([other]), savedNoodling),
+    { message: /^Habit not found for castawaypirate: no habit titled "Noodling" and none with their history/ });
+  assert.throws(() => pickHabit(USER, answer([habitWith('Guitar', history), habitWith('Guitar 2', history)]), savedNoodling),
+    { message: /^Habit not found/ });
+  // No saved history to go by: a user new in USERS, or no data.json.
+  assert.throws(() => pickHabit(USER, answer([habitWith('Guitar', history)]), { startDate: '2026-12-01', users: [] }),
+    { message: /^Habit not found/ });
+  assert.throws(() => pickHabit(USER, answer([habitWith('Guitar', history)]), null), { message: /^Habit not found/ });
+});
+
+test('historyMatch is the share of days with minutes in either that log the same', () => {
+  assert.equal(historyMatch(habitWith('x', history), '2026-12-01', history), 1);
+  // One logged day missing, one extra logged day: 5 of 7 days the same.
+  assert.equal(historyMatch(habitWith('x', [60, 10, 90, 45, 0, 120, 30, 0, 0, 0]), '2026-12-01', history), 5 / 7);
+  // Minutes are rounded as data.json rounds them; days outside the history don't count.
+  assert.equal(historyMatch({ heatmap: [{ day: '2026-12-01', value: 59.6 }, { day: '2026-11-30', value: 99 }] }, '2026-12-01', [60, 0]), 1);
+  assert.equal(historyMatch({ heatmap: [] }, '2026-12-01', [0, 0]), 0);
+  assert.equal(historyMatch({}, '2026-12-01', [60]), 0);
 });
 
 test('pickHabit: an answer in another shape is "API changed"', () => {

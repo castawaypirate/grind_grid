@@ -12,6 +12,10 @@ on:
         description: Wait a random 0-4 hours before fetching (the nightly run does)
         type: boolean
         default: false
+      allow_history_drop:
+        description: Save the data even if someone's saved minutes went down (a habit changed or old entries were deleted)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -45,6 +49,7 @@ jobs:
           # Only the nightly run the worker starts waits; a manual run (random_delay unticked) and the backup don't.
           SKIP_SLEEP: ${{ !inputs.random_delay }}
           ONLY_IF_BEHIND: ${{ github.event_name == 'schedule' }}
+          ALLOW_HISTORY_DROP: ${{ inputs.allow_history_drop == true }}
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
@@ -66,6 +71,7 @@ jobs:
             echo
             echo '"API changed" means lifeofdiscipline.com answered in a shape fetch-data.js does not know, so the script needs updating.'
             echo '"Site not reachable" or "Site error" usually clears up by itself on a later run.'
+            echo '"History lost" means someone'"'"'s minutes on days already saved went down, so the new data was not saved. If that is meant (a habit changed or old entries were deleted), run the workflow by hand with allow_history_drop ticked.'
             echo '"Habit not found" means someone renamed or removed the habit being charted: put its new title in USERS in fetch-data.js.'
             echo
             echo '```'

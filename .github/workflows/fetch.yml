@@ -30,7 +30,11 @@ jobs:
   fetch-and-commit:
     runs-on: ubuntu-latest
     steps:
+      # main, not the SHA that started the run: a run queued behind another would otherwise fetch on old data.json
+      # and conflict when it pulls.
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/setup-node@v5
         with:
           node-version: '24'

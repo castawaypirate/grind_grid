@@ -241,4 +241,6 @@ async function main() {
   console.log('Wrote data.json with ' + users.length + ' user(s)');
 }
 
-main();
+// node fetch-data.js fetches; loaded by the tests (tests/fetch-data.test.js), it only defines things.
+if (require.main === module) main();
+else module.exports = { pickHabit, processHabit, historyDrops, lastFinishedDayUTC };

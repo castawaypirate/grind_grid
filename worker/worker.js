@@ -56,6 +56,19 @@ async function passcodeMatches(request, env) {
   return diff === 0;
 }
 
+// A GitHub request that failed or couldn't be sent: answered 502 "Could not reach GitHub". Any other error is a bug
+// in the worker, answered 500, so one isn't taken for GitHub being down.
+class GitHubError extends Error {}
+
+// fetch() to GitHub, with a failure to send turned into a GitHubError.
+async function githubFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    throw new GitHubError('GitHub request failed: ' + err.message);
+  }
+}
+
 function githubHeaders(env) {
   return {
     'Authorization': 'Bearer ' + env.GITHUB_TOKEN,
@@ -79,9 +92,9 @@ function encodeContent(data) {
 
 // A file that doesn't exist yet reads as empty, and the first save creates it.
 async function readJsonFile(env, file) {
-  const res = await fetch(CONTENTS_URL + file + '?ref=' + BRANCH, { headers: githubHeaders(env) });
+  const res = await githubFetch(CONTENTS_URL + file + '?ref=' + BRANCH, { headers: githubHeaders(env) });
   if (res.status === 404) return { data: {}, sha: undefined };
-  if (!res.ok) throw new Error('GitHub read of ' + file + ' failed: HTTP ' + res.status);
+  if (!res.ok) throw new GitHubError('GitHub read of ' + file + ' failed: HTTP ' + res.status);
   const body = await res.json();
   return { data: decodeContent(body.content), sha: body.sha };
 }
@@ -112,16 +125,16 @@ async function updateJsonFile(env, file, message, change) {
     const updated = change(data);
     if (!updated) return data;
 
-    const res = await fetch(CONTENTS_URL + file, {
+    const res = await githubFetch(CONTENTS_URL + file, {
       method: 'PUT',
       headers: { ...githubHeaders(env), 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, content: encodeContent(updated), sha, branch: BRANCH })
     });
     if (res.ok) return updated;
     // 409 (or 422 when two saves race to create the file) means someone else changed it after we read it, so read it again.
-    if (res.status !== 409 && res.status !== 422) throw new Error('GitHub write of ' + file + ' failed: HTTP ' + res.status);
+    if (res.status !== 409 && res.status !== 422) throw new GitHubError('GitHub write of ' + file + ' failed: HTTP ' + res.status);
   }
-  throw new Error('GitHub write of ' + file + ' kept conflicting');
+  throw new GitHubError('GitHub write of ' + file + ' kept conflicting');
 }
 
 function sortedByKey(obj) {
@@ -316,8 +329,12 @@ async function handleGoalSave(request, env) {
   } catch (e) {
     return json(request, 400, { error: 'Invalid JSON' });
   }
-  const { username } = body || {};
+  const { username, action, goal } = body || {};
   if (!USERNAMES.has(username)) return json(request, 400, { error: 'Unknown user' });
+  if (action !== 'set' && action !== 'delete') return json(request, 400, { error: 'Invalid action' });
+  if (action === 'set' && (typeof goal !== 'object' || goal === null || Array.isArray(goal))) {
+    return json(request, 400, { error: 'Invalid goal' });
+  }
   if (body.action === 'delete' && typeof body.id !== 'string') return json(request, 400, { error: 'Invalid goal id' });
   if (body.action === 'set' && body.goal?.id !== undefined && typeof body.goal.id !== 'string') return json(request, 400, { error: 'Invalid goal id' });
 
@@ -379,7 +396,8 @@ export default {
       return await handler(request, env);
     } catch (err) {
       console.error(err.message);
-      return json(request, 502, { error: 'Could not reach GitHub' });
+      if (err instanceof GitHubError) return json(request, 502, { error: 'Could not reach GitHub' });
+      return json(request, 500, { error: 'Server error' });
     }
   },
 

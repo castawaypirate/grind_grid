@@ -2,7 +2,7 @@
 // Loading it doesn't fetch: main() runs only for `node fetch-data.js`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickHabit, historyMatch, processHabit, historyDrops, lastFinishedDayUTC } = require('../fetch-data.js');
+const { pickHabit, habitSwitched, historyMatch, processHabit, historyDrops, lastFinishedDayUTC } = require('../fetch-data.js');
 const { groupToday, addDays } = require('../common.js');
 
 const USER = { username: 'castawaypirate', habit: 'Noodling' };
@@ -35,7 +35,8 @@ const habitWith = (title, minutes) => ({
 });
 
 test('pickHabit looks for the title in data.json first, then the one in USERS', () => {
-  const renamedBefore = { ...savedNoodling, users: [{ ...savedNoodling.users[0], habitTitle: 'Guitar' }] };
+  // An earlier fetch followed Noodling's rename to Guitar; USERS still says Noodling.
+  const renamedBefore = { ...savedNoodling, users: [{ ...savedNoodling.users[0], habitTitle: 'Guitar', configuredHabit: 'Noodling' }] };
   const guitar = habitWith('Guitar', history);
   assert.equal(pickHabit(USER, answer([noodling, guitar]), renamedBefore), guitar);
   // Fixed by hand in USERS: data.json's title is gone, USERS' is found.
@@ -68,6 +69,53 @@ test('pickHabit: a rename is "Habit not found" when no habit, or more than one, 
   assert.throws(() => pickHabit(USER, answer([habitWith('Guitar', history)]), { startDate: '2026-12-01', users: [] }),
     { message: /^Habit not found/ });
   assert.throws(() => pickHabit(USER, answer([habitWith('Guitar', history)]), null), { message: /^Habit not found/ });
+});
+
+// barbalias charts USMLE STEP 1, and USERS is changed to USMLE STEP 2 while STEP 1 is still on the site.
+const STEP1 = 'USMLE STEP 1', STEP2 = 'USMLE STEP 2';
+const barbalias = habit => ({ username: 'barbalias', habit });
+const savedStep1 = (extra = {}) => ({
+  startDate: '2026-12-01',
+  users: [{ username: 'barbalias', habitTitle: STEP1, configuredHabit: STEP1, dailyMinutes: history, ...extra }]
+});
+const step1 = habitWith(STEP1, history);
+const step2 = habitWith(STEP2, [0, 0, 0, 0, 0, 0, 0, 0, 0, 200]);
+
+test('habitSwitched: USERS differs from the title it had when data.json was written', () => {
+  assert.equal(habitSwitched(barbalias(STEP2), savedStep1().users[0]), true);
+  assert.equal(habitSwitched(barbalias(' usmle step 1 '), savedStep1().users[0]), false);
+  // A followed rename changes habitTitle, not configuredHabit.
+  assert.equal(habitSwitched(barbalias(STEP1), savedStep1({ habitTitle: 'Boards' }).users[0]), false);
+  // A data.json from before configuredHabit: the habit's title stands in for it.
+  const old = { username: 'barbalias', habitTitle: STEP1, dailyMinutes: history };
+  assert.equal(habitSwitched(barbalias(STEP1), old), false);
+  assert.equal(habitSwitched(barbalias(STEP2), old), true);
+  // Not in data.json: a new user, or no data.json.
+  assert.equal(habitSwitched(barbalias(STEP2), null), false);
+  assert.equal(habitSwitched(barbalias(STEP2), { username: 'barbalias' }), false);
+});
+
+test('pickHabit switches to the habit USERS was changed to, while the old one is still there', () => {
+  assert.equal(pickHabit(barbalias(STEP2), answer([step1, step2]), savedStep1()), step2);
+  // The same from a data.json written before configuredHabit was kept.
+  const old = { startDate: '2026-12-01', users: [{ username: 'barbalias', habitTitle: STEP1, dailyMinutes: history }] };
+  assert.equal(pickHabit(barbalias(STEP2), answer([step1, step2]), old), step2);
+  // And back again.
+  assert.equal(pickHabit(barbalias(STEP1), answer([step1, step2]), savedStep1({ habitTitle: STEP2, configuredHabit: STEP2 })), step1);
+});
+
+test('pickHabit: a USERS title not on the site fails, rather than keeping the old habit', () => {
+  assert.throws(() => pickHabit(barbalias('USMLE STEP 22'), answer([step1, step2]), savedStep1()),
+    { message: /^Habit not found for barbalias: no habit titled "USMLE STEP 22", the title USERS was changed to \(their habits: "USMLE STEP 1", "USMLE STEP 2"\)/ });
+  // Not by history either: the old habit renamed on the site that night isn't followed.
+  assert.throws(() => pickHabit(barbalias(STEP2), answer([habitWith('Boards', history)]), savedStep1()), { message: /the title USERS was changed to/ });
+});
+
+test('historyDrops skips the users whose habit USERS switched', () => {
+  const saved = savedStep1();
+  const now = [{ username: 'barbalias', dailyMinutes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 200] }];
+  assert.equal(historyDrops(saved, now, '2026-12-01').length, 1);
+  assert.deepEqual(historyDrops(saved, now, '2026-12-01', ['barbalias']), []);
 });
 
 test('historyMatch is the share of days with minutes in either that log the same', () => {
@@ -106,8 +154,8 @@ test('pickHabit accepts a habit with no heatmap and entries with no value', () =
 
 test('processHabit gives whole minutes for every day of the range, 0 for days not logged', () => {
   const habit = { title: ' Noodling ', heatmap: [{ day: '2026-12-01', value: 30.4 }, { day: '2026-12-03', value: null }, { day: '2026-12-04', value: 59.6 }, { day: '2026-11-01', value: 5 }] };
-  const user = processHabit('castawaypirate', 'CastawayPirate', habit, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
-  assert.deepEqual(user, { username: 'castawaypirate', displayName: 'CastawayPirate', habitTitle: 'Noodling', dailyMinutes: [30, 0, 0, 60] });
+  const user = processHabit({ username: 'castawaypirate', displayName: 'CastawayPirate', habit: 'noodling ' }, habit, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
+  assert.deepEqual(user, { username: 'castawaypirate', displayName: 'CastawayPirate', habitTitle: 'Noodling', configuredHabit: 'noodling', dailyMinutes: [30, 0, 0, 60] });
 });
 
 test('lastFinishedDayUTC is the day before today in Athens', () => {

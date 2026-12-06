@@ -13,10 +13,11 @@ function randomSleep(min, max) {
   return new Promise(r => setTimeout(r, ms));
 }
 
-// habit is the title of the habit to chart when the user is added (case and spaces around it don't matter). Everyone
-// has several habits and the API doesn't list them in a fixed order, so it's picked by title. After that data.json keeps
-// the habit's latest title, and a renamed habit is found by its history (pickHabit), so this needn't change. It needs
-// the new title only when the fetch fails with "Habit not found", which lists their habits.
+// habit is the title of the habit to chart (case and spaces around it don't matter). Everyone has several habits and
+// the API doesn't list them in a fixed order, so it's picked by title. data.json keeps the habit's latest title, and a
+// habit renamed on the site is found by its history (pickHabit), so this needn't follow a rename. Change it to chart
+// another of their habits: the next fetch switches to it. It also needs the new title when the fetch fails with
+// "Habit not found", which lists their habits.
 const USERS = [
   { username: 'castawaypirate', displayName: 'CastawayPirate', habit: 'Noodling' },
   { username: 'barbalias', displayName: 'Barbalias', habit: 'USMLE STEP 1' },
@@ -70,23 +71,40 @@ function historyMatch(habit, startDate, dailyMinutes) {
   return logged ? same / logged : 0;
 }
 
-// Returns the user's habit from the API's answer: the one with its title in data.json (saved, as it was), else the
-// one titled user.habit, else the one whose history matches theirs in data.json (they renamed it on the site).
+// The user's entry in data.json (saved, as it was), or null.
+function savedUser(saved, username) {
+  return (Array.isArray(saved?.users) && saved.users.find(u => u?.username === username)) || null;
+}
+
+// Whether user.habit in USERS was changed since data.json was written, to chart another habit. data.json keeps the
+// title USERS had (configuredHabit); a data.json from before that has the habit's title, which was the same.
+// A user not in data.json isn't a change: their habit is looked for by user.habit alone anyway.
+function habitSwitched(user, before) {
+  const was = typeof before?.configuredHabit === 'string' ? before.configuredHabit : before?.habitTitle;
+  return typeof was === 'string' && !sameTitle(was, user.habit);
+}
+
+// Returns the user's habit from the API's answer. When USERS was changed (habitSwitched), only the one titled
+// user.habit, so a title not on the site (yet) fails until it is, rather than the old habit being kept. Otherwise the
+// one with its title in data.json (saved, as it was), else the one titled user.habit, else the one whose history
+// matches theirs in data.json (they renamed it on the site).
 function pickHabit({ username, habit: wanted }, body, saved = null) {
   const data = body?.result?.data;
   if (!data || typeof data !== 'object') throw apiChanged(username, 'no result.data in the response');
   if (!Array.isArray(data.habits)) throw apiChanged(username, 'result.data.habits is missing or not a list');
   if (data.habits.some(h => typeof h?.title !== 'string')) throw apiChanged(username, 'a habit has no title');
-  const before = Array.isArray(saved?.users) ? saved.users.find(u => u?.username === username) : null;
-  const titles = [before?.habitTitle, wanted].filter(t => typeof t === 'string');
+  const before = savedUser(saved, username);
+  const switched = habitSwitched({ habit: wanted }, before);
+  const titles = switched ? [wanted] : [before?.habitTitle, wanted].filter(t => typeof t === 'string');
   let habit = null;
   for (const title of titles) habit ||= data.habits.find(h => sameTitle(h.title, title));
-  if (!habit && Array.isArray(before?.dailyMinutes) && saved.startDate) {
+  if (!habit && !switched && Array.isArray(before?.dailyMinutes) && saved.startDate) {
     const matches = data.habits.filter(h => historyMatch(h, saved.startDate, before.dailyMinutes) >= RENAME_MATCH_SHARE);
     if (matches.length === 1) habit = matches[0];
   }
   if (!habit) {
     const list = data.habits.map(h => JSON.stringify(h.title.trim())).join(', ') || 'none';
+    if (switched) throw new Error(`Habit not found for ${username}: no habit titled ${JSON.stringify(wanted)}, the title USERS was changed to (their habits: ${list}). Fix USERS in fetch-data.js`);
     throw new Error(`Habit not found for ${username}: no habit titled ${JSON.stringify(titles[0])} and none with their history (their habits: ${list}). Update USERS in fetch-data.js`);
   }
   if (habit.heatmap != null && !Array.isArray(habit.heatmap)) throw apiChanged(username, 'the habit heatmap is not a list');
@@ -128,7 +146,8 @@ async function fetchUserDataWithRetry(user, saved) {
   }
 }
 
-function processHabit(username, displayName, habit, globalStart, globalEnd) {
+// user is the user's entry in USERS. configuredHabit is the title USERS had, to tell when it changes (habitSwitched).
+function processHabit({ username, displayName, habit: configured }, habit, globalStart, globalEnd) {
   const hm = habit.heatmap || [];
   const map = {};
   for (const e of hm) {
@@ -144,7 +163,7 @@ function processHabit(username, displayName, habit, globalStart, globalEnd) {
     cur.setUTCDate(cur.getUTCDate() + 1);
   }
 
-  return { username, displayName, habitTitle: habit.title.trim(), dailyMinutes };
+  return { username, displayName, habitTitle: habit.title.trim(), configuredHabit: configured.trim(), dailyMinutes };
 }
 
 // A user's minutes may drop this much over the days data.json already has before the new data is refused: the larger
@@ -155,13 +174,14 @@ const HISTORY_DROP_SHARE = 0.01;
 
 // The users whose total minutes over the days in saved (data.json as it was) drop by more than the tolerance in users
 // (the new data, starting at startDate), as messages. Users no longer in USERS aren't checked: dropping one is on purpose.
-function historyDrops(saved, users, startDate) {
+// Nor are the usernames in switched, whose habit USERS changed: their new habit's minutes aren't the old one's.
+function historyDrops(saved, users, startDate, switched = []) {
   const drops = [];
   if (!saved || !Array.isArray(saved.users) || !saved.startDate) return drops;
   const offset = Math.round((utcDate(saved.startDate) - utcDate(startDate)) / 86400000);
   for (const old of saved.users) {
     const now = users.find(u => u.username === old.username);
-    if (!now || !Array.isArray(old.dailyMinutes)) continue;
+    if (!now || switched.includes(old.username) || !Array.isArray(old.dailyMinutes)) continue;
     let before = 0, after = 0;
     old.dailyMinutes.forEach((minutes, i) => {
       before += minutes || 0;
@@ -209,7 +229,7 @@ async function main() {
   const rawResults = await Promise.all(USERS.map(async u => {
     try {
       const habit = await fetchUserDataWithRetry(u, saved);
-      return { ...u, habit };
+      return { user: u, habit };
     } catch (err) {
       console.error('Failed to fetch ' + u.username + ': ' + err.message);
       return null;
@@ -245,18 +265,18 @@ async function main() {
   // Always run up to the last finished day, zero-filling days nobody logged.
   const globalEnd = lastDay < globalStart ? new Date(globalStart) : lastDay;
 
-  const users = validResults.map(u =>
-    processHabit(u.username, u.displayName, u.habit, globalStart, globalEnd)
-  );
+  const users = validResults.map(r => processHabit(r.user, r.habit, globalStart, globalEnd));
+  const switched = USERS.filter(u => habitSwitched(u, savedUser(saved, u.username))).map(u => u.username);
   // Shown on the run's page. The pages show the new title from data.json, and the next fetch looks for it.
   for (const u of users) {
-    const was = saved?.users?.find?.(s => s?.username === u.username)?.habitTitle;
-    if (was && was !== u.habitTitle) console.log(`::notice::${u.username} renamed their habit from ${JSON.stringify(was)} to ${JSON.stringify(u.habitTitle)}`);
+    const was = savedUser(saved, u.username)?.habitTitle;
+    if (switched.includes(u.username)) console.log(`::notice::${u.username} now charts ${JSON.stringify(u.habitTitle)}, not ${JSON.stringify(was)}: USERS was changed`);
+    else if (was && was !== u.habitTitle) console.log(`::notice::${u.username} renamed their habit from ${JSON.stringify(was)} to ${JSON.stringify(u.habitTitle)}`);
   }
 
-  // Keep the saved history rather than lose some of it, unless ALLOW_HISTORY_DROP says the drop is meant (a habit
-  // changed or old entries were deleted on the site): see fetch.yml's allow_history_drop.
-  const drops = historyDrops(saved, users, globalStart.toISOString().slice(0, 10));
+  // Keep the saved history rather than lose some of it, unless ALLOW_HISTORY_DROP says the drop is meant (old entries
+  // were deleted or cut on the site): see fetch.yml's allow_history_drop. A habit switched in USERS isn't checked.
+  const drops = historyDrops(saved, users, globalStart.toISOString().slice(0, 10), switched);
   if (drops.length) {
     console.error('History lost: ' + drops.join('; '));
     if (process.env.ALLOW_HISTORY_DROP === 'true') {
@@ -279,4 +299,4 @@ async function main() {
 
 // node fetch-data.js fetches; loaded by the tests (tests/fetch-data.test.js), it only defines things.
 if (require.main === module) main();
-else module.exports = { pickHabit, historyMatch, processHabit, historyDrops, lastFinishedDayUTC };
+else module.exports = { pickHabit, habitSwitched, historyMatch, processHabit, historyDrops, lastFinishedDayUTC };

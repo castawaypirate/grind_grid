@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       allow_history_drop:
-        description: Save the data even if someone's saved minutes went down (a habit changed or old entries were deleted)
+        description: Save the data even if someone's saved minutes went down (old entries were deleted or cut on the site)
         type: boolean
         default: false
 
@@ -71,8 +71,8 @@ jobs:
             echo
             echo '"API changed" means lifeofdiscipline.com answered in a shape fetch-data.js does not know, so the script needs updating.'
             echo '"Site not reachable" or "Site error" usually clears up by itself on a later run.'
-            echo '"History lost" means someone'"'"'s minutes on days already saved went down, so the new data was not saved. If that is meant (a habit changed or old entries were deleted), run the workflow by hand with allow_history_drop ticked.'
-            echo '"Habit not found" means someone removed the habit being charted, or renamed it and changed its history too much to be recognized (90% of their logged days must match): put its new title in USERS in fetch-data.js.'
+            echo '"History lost" means someone'"'"'s minutes on days already saved went down, so the new data was not saved. If that is meant (old entries were deleted or cut on the site), run the workflow by hand with allow_history_drop ticked.'
+            echo '"Habit not found" means someone removed the habit being charted, or renamed it and changed its history too much to be recognized (90% of their logged days must match): put its new title in USERS in fetch-data.js. "the title USERS was changed to" means USERS names a habit they do not have (yet): check the title.'
             echo
             echo '```'
             if [ -s fetch.log ]; then grep -v '^Sleeping' fetch.log | tail -n 20; else echo 'No fetch output (an earlier step failed).'; fi

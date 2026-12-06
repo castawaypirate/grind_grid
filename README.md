@@ -40,7 +40,9 @@ before pushing a page change that needs it.
 - The worker's cron starts `fetch.yml` at 22:07 UTC. The run waits a random 0-4 hours, then fetches.
 - `fetch.yml`'s own schedule at 04:17 UTC is a backup: it fetches only if `data.json` is still behind.
 - "Run workflow" on the Actions tab fetches right away. Tick `allow_history_drop` only when someone's saved
-  minutes went down on purpose (a habit changed or old entries were deleted).
+  minutes went down on purpose (old entries were deleted or cut on the site).
+- To chart another of someone's habits, change their `habit` in `USERS` in `fetch-data.js`. The next fetch switches
+  to it. A habit renamed on the site is followed without a change.
 
 ## Issues the workflow opens
 

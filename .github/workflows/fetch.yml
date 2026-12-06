@@ -72,7 +72,7 @@ jobs:
             echo '"API changed" means lifeofdiscipline.com answered in a shape fetch-data.js does not know, so the script needs updating.'
             echo '"Site not reachable" or "Site error" usually clears up by itself on a later run.'
             echo '"History lost" means someone'"'"'s minutes on days already saved went down, so the new data was not saved. If that is meant (a habit changed or old entries were deleted), run the workflow by hand with allow_history_drop ticked.'
-            echo '"Habit not found" means someone renamed or removed the habit being charted: put its new title in USERS in fetch-data.js.'
+            echo '"Habit not found" means someone removed the habit being charted, or renamed it and changed its history too much to be recognized (90% of their logged days must match): put its new title in USERS in fetch-data.js.'
             echo
             echo '```'
             if [ -s fetch.log ]; then grep -v '^Sleeping' fetch.log | tail -n 20; else echo 'No fetch output (an earlier step failed).'; fi

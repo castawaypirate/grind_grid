@@ -532,7 +532,10 @@ function submitMeeting(event) {
 
   // expected lets the server refuse the save if someone else has changed that day since we loaded it.
   const change = { date, time, expected: meetings[date] || '' };
-  if (date !== from && meetings[from]) change.from = from;
+  if (date !== from && meetings[from]) {
+    change.from = from;
+    change.fromExpected = meetings[from];
+  }
   closeDayBox();
   saveMeeting(change);
   showMonth(date);
@@ -570,7 +573,12 @@ function saveMeeting(change) {
         writeStorage(PASSCODE_KEY, null);
         throw new Error('wrong passcode');
       }
-      if (res.status === 409) throw new Error('conflict');
+      if (res.status === 409) {
+        const info = await res.json().catch(() => ({}));
+        const err = new Error('conflict');
+        err.date = info.date || change.date;
+        throw err;
+      }
       if (res.status === 429) throw new Error('too many tries, wait a minute');
       if (!res.ok) throw new Error('server error');
     } catch (err) {
@@ -579,7 +587,7 @@ function saveMeeting(change) {
         await loadMeetings(true);
         renderAll();
         if (openDay) showDayState();
-        showToast('Meeting not saved: someone else changed ' + formatDayTitle(change.date) + ' first. Showing the latest meetings.');
+        showToast('Meeting not saved: someone else changed ' + formatDayTitle(err.date) + ' first. Showing the latest meetings.');
         return;
       }
       // Only undo if nobody changed these days again in the meantime.

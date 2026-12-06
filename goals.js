@@ -101,7 +101,7 @@ function goalName(user, goal) {
 
 function minutesOnIdx(user, idx) {
   if (idx < 0 || idx >= user.daily.length) return 0;
-  return user.dailyMinutes ? user.dailyMinutes[idx] : Math.round(user.daily[idx] * 60);
+  return user.dailyMinutes[idx];
 }
 
 // Minutes logged from start to end (both included); days outside data.json count as 0.
@@ -842,7 +842,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     showError(document.getElementById('goals'), dataResult.reason);
     return;
   }
-  dataEnd = toDateStr(idxToDate(jsonData.labels.length - 1));
+  dataEnd = jsonData.endDate;
   document.getElementById('updated').textContent = 'Last updated: ' + new Date(jsonData.updatedAt).toLocaleString()
     + ' · hours counted up to ' + formatDayTitle(dataEnd);
   renderGoals();

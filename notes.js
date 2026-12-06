@@ -4,7 +4,6 @@ const NOTES_ENABLED_KEY = 'grindgrid.notesEnabled';
 // a draft as "[object Object]" and save that, so they moved; moveOldDrafts brings the old plain-text ones over.
 const NOTES_DRAFTS_KEY = 'grindgrid.noteDrafts.v2';
 const OLD_NOTES_DRAFTS_KEY = 'grindgrid.noteDrafts';
-const NOTE_MAX_LENGTH = 200;
 const NOTE_DOT_COLOR = '#f59e0b';
 const NOTES_LOAD_TIMEOUT_MS = 5000;
 // After a 429 the worker refuses every try for up to a minute, so the saves queued meanwhile aren't sent.
@@ -353,7 +352,7 @@ function getNoteBoxEls() {
 
   const text = document.createElement('textarea');
   text.className = 'note-text';
-  text.maxLength = NOTE_MAX_LENGTH;
+  text.maxLength = NOTE_LENGTH_LIMIT;
   text.addEventListener('input', () => {
     showNoteCounter();
     // Kept as it's typed: a phone can close a tab in the background without a pagehide, and the text would be gone.
@@ -413,7 +412,7 @@ function canEditNotes() {
 
 function showNoteCounter() {
   const { text, status } = getNoteBoxEls();
-  status.textContent = text.value.length + '/' + NOTE_MAX_LENGTH;
+  status.textContent = text.value.length + '/' + NOTE_LENGTH_LIMIT;
 }
 
 function showNoteState() {

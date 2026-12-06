@@ -90,13 +90,46 @@ function encodeContent(data) {
   return btoa(binary);
 }
 
+// GitHub doesn't count a read it answers 304 Not Modified against the token's request limit. So the last read of each
+// file is kept in KV (GITHUB_CACHE in wrangler.toml) with its ETag, and the next read sends that ETag: unchanged, GitHub
+// answers 304 and the copy is used. (A worker keeps nothing between requests, and the Cache API does nothing on
+// workers.dev.) KV can hand out an older copy for a minute after it changes, but GitHub then answers 200 with the file
+// as it is, so a read is never out of date. Without the binding, or when KV fails, reads go to GitHub as before.
+const CACHE_KEY_PREFIX = 'contents:';
+
+async function cachedRead(env, file) {
+  if (!env.GITHUB_CACHE) return null;
+  try {
+    const cached = await env.GITHUB_CACHE.get(CACHE_KEY_PREFIX + file, 'json');
+    return typeof cached?.etag === 'string' && 'data' in cached ? cached : null;
+  } catch (err) {
+    console.error('KV read of ' + file + ' failed: ' + err.message);
+    return null;
+  }
+}
+
+async function cacheRead(env, file, etag, read) {
+  if (!env.GITHUB_CACHE || !etag) return;
+  try {
+    await env.GITHUB_CACHE.put(CACHE_KEY_PREFIX + file, JSON.stringify({ etag, ...read }));
+  } catch (err) {
+    console.error('KV write of ' + file + ' failed: ' + err.message);
+  }
+}
+
 // A file that doesn't exist yet reads as empty, and the first save creates it.
 async function readJsonFile(env, file) {
-  const res = await githubFetch(CONTENTS_URL + file + '?ref=' + BRANCH, { headers: githubHeaders(env) });
+  const cached = await cachedRead(env, file);
+  const headers = githubHeaders(env);
+  if (cached) headers['If-None-Match'] = cached.etag;
+  const res = await githubFetch(CONTENTS_URL + file + '?ref=' + BRANCH, { headers });
+  if (res.status === 304 && cached) return { data: cached.data, sha: cached.sha };
   if (res.status === 404) return { data: {}, sha: undefined };
   if (!res.ok) throw new GitHubError('GitHub read of ' + file + ' failed: HTTP ' + res.status);
   const body = await res.json();
-  return { data: decodeContent(body.content), sha: body.sha };
+  const read = { data: decodeContent(body.content), sha: body.sha };
+  await cacheRead(env, file, res.headers.get('ETag'), read);
+  return read;
 }
 
 // The note's revision (see REVISIONS_KEY).

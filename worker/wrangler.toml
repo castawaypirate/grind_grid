@@ -9,6 +9,12 @@ name = "PASSCODE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
+# The worker's copy of each file it reads from GitHub, with its ETag, so an unchanged file is a 304 that doesn't count
+# against the token's request limit (see readJsonFile in worker.js). Made with `npx wrangler kv namespace create GITHUB_CACHE`.
+[[kv_namespaces]]
+binding = "GITHUB_CACHE"
+id = "103629018ca44d9fa595fe0a79aa695e"
+
 # Starts the nightly fetch (scheduled in worker.js) at 22:07 UTC: 00:07 in Athens in winter, 01:07 in summer,
 # so the day before is over there either way. Cron times here are always UTC.
 [triggers]

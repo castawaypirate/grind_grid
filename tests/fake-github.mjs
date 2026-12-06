@@ -1,5 +1,6 @@
 // A fake GitHub contents API for the worker tests, put in place of globalThis.fetch: nothing leaves the process.
-// files is { name: data }. Each file has a sha that changes with every write, as GitHub's does.
+// files is { name: data }. Each file has a sha that changes with every write, as GitHub's does, and an ETag from it:
+// a read that sends the file's ETag as If-None-Match is answered 304 with no body.
 const CONTENTS = 'https://api.github.com/repos/castawaypirate/grind_grid/contents/';
 
 export function fakeGitHub(files = {}) {
@@ -26,9 +27,11 @@ export function fakeGitHub(files = {}) {
     if (method === 'GET') {
       const f = gh.files[file];
       if (!f) return new Response('{"message":"Not Found"}', { status: 404 });
+      const etag = 'W/"' + f.sha + '"';
+      if (options.headers?.['If-None-Match'] === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
       // GitHub wraps the base64 at 60 characters.
       const content = Buffer.from(f.text).toString('base64').replace(/(.{60})/g, '$1\n');
-      return Response.json({ content, sha: f.sha });
+      return Response.json({ content, sha: f.sha }, { headers: { ETag: etag } });
     }
     if (method === 'PUT') {
       if (gh.beforePut) {
@@ -47,6 +50,22 @@ export function fakeGitHub(files = {}) {
     throw new Error('unexpected method ' + method);
   };
   return gh;
+}
+
+// A fake Workers KV namespace (the GITHUB_CACHE binding): get(key, 'json') and put(key, text).
+export function fakeKV(entries = {}) {
+  const kv = { store: new Map(Object.entries(entries).map(([k, v]) => [k, JSON.stringify(v)])), fail: false };
+  kv.get = async (key, type) => {
+    if (kv.fail) throw new Error('KV unavailable');
+    const text = kv.store.get(key);
+    return text === undefined ? null : type === 'json' ? JSON.parse(text) : text;
+  };
+  kv.put = async (key, value) => {
+    if (kv.fail) throw new Error('KV unavailable');
+    kv.store.set(key, value);
+  };
+  kv.data = key => kv.store.has(key) ? JSON.parse(kv.store.get(key)) : undefined;
+  return kv;
 }
 
 export function makeEnv(extra = {}) {

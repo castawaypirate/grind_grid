@@ -9,6 +9,15 @@ A static GitHub Pages site with no build step and no npm dependencies.
   and `goals.json` through the GitHub API, behind a shared passcode. It also starts the nightly fetch.
 - `common.js` is shared by the pages, `fetch-data.js` and the worker. Time zone: Europe/Athens.
 
+## Tests
+
+```
+node --test
+```
+
+Node 24, nothing to install. `tests/` covers the date helpers, the goals page's sums, `fetch-data.js`'s checks
+(`pickHabit`, `historyDrops`) and the worker against a fake GitHub. Nothing leaves the machine.
+
 ## Worker secrets
 
 Set once from `worker/` with `npx wrangler secret put <NAME>`:

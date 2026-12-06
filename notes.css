@@ -3,7 +3,7 @@
 .note-title{margin-bottom:6px;overflow-wrap:anywhere}
 .note-text{display:block;width:100%;height:8.5em;padding:4px;resize:none;background:transparent;border:1px solid #000;border-radius:3px;color:inherit;font:inherit}
 .note-text:focus{outline:none;background:#fffde7}
-.note-status{min-height:1.2em;margin-top:4px;text-align:right}
+.note-status{min-height:1.2em;margin-top:4px;text-align:right;overflow-wrap:anywhere}
 .note-unlock{display:flex;gap:6px;margin-top:6px}
 .note-unlock[hidden]{display:none}
 .note-unlock input{flex:1;min-width:0;padding:3px 5px;background:#fffde7;border:1px solid #000;border-radius:3px;color:inherit;font:inherit}

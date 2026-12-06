@@ -15,6 +15,12 @@ const FETCH_WORKFLOW_URL = REPO_API_URL + '/actions/workflows/fetch.yml/dispatch
 const BRANCH = 'main';
 const USERNAMES = new Set(['castawaypirate', 'barbalias', 'Spl4sssh', 'jimmy_hawkins']);
 const MAX_NOTE_LENGTH = 200;
+// notes.json also keeps each note's revision under this key, as { username: { date: n } }. A note's revision goes up by
+// one with each change of it, a delete too, so a page can send the revision its edit started from, and a note changed
+// meanwhile isn't overwritten (see handleSave). A note not listed is at 0, as is every note from before revisions.
+// Kept in notes.json so a save stays one commit. No username starts with '_' (USERNAMES), so it can't be taken for one.
+// GET /notes leaves it out, as pages from before revisions take every key there for a username.
+const REVISIONS_KEY = '_revisions';
 const MAX_SAVE_ATTEMPTS = 3;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const GOAL_KINDS = new Set(['week', 'month', 'custom']);
@@ -81,17 +87,22 @@ async function readJsonFile(env, file) {
   return { data: decodeContent(body.content), sha: body.sha };
 }
 
-function applyNote(notes, username, date, text) {
-  const days = { ...notes[username] };
+// The note's revision (see REVISIONS_KEY).
+function revisionOf(notes, username, date) {
+  const rev = notes[REVISIONS_KEY]?.[username]?.[date];
+  return Number.isSafeInteger(rev) && rev >= 0 ? rev : 0;
+}
+
+// Returns notes.json with the note set to text ('' deletes it) at revision rev. The revisions stay last.
+function applyNote(notes, username, date, text, rev) {
+  const { [REVISIONS_KEY]: revisions = {}, ...updated } = notes;
+  const days = { ...updated[username] };
   if (text) days[date] = text;
   else delete days[date];
 
-  const updated = { ...notes };
   delete updated[username];
-  const sortedDates = Object.keys(days).sort();
-  if (sortedDates.length) {
-    updated[username] = Object.fromEntries(sortedDates.map(d => [d, days[d]]));
-  }
+  if (Object.keys(days).length) updated[username] = sortedByKey(days);
+  updated[REVISIONS_KEY] = sortedByKey({ ...revisions, [username]: sortedByKey({ ...revisions[username], [date]: rev }) });
   return updated;
 }
 
@@ -138,6 +149,20 @@ function isRealDate(date) {
   return !isNaN(parsed) && parsed.toISOString().slice(0, 10) === date;
 }
 
+// Thrown when the note a save targets changed on the server after the browser read it; text and rev are the note now.
+class NoteConflict extends Error {
+  constructor(text, rev) {
+    super('Note changed');
+    this.text = text;
+    this.rev = rev;
+  }
+}
+
+// Answers { ok, rev }, rev being the note's revision after the save. rev in the request is the revision the browser's
+// edit started from: if the note is at another one now, nothing is written, and the answer is 409 with the note's text
+// and rev now. Leaving rev out skips that check (pages from before revisions), though the revision still goes up.
+// A note that already has the text is left as it is, without a conflict: a save sent again because its answer was
+// lost finds its own text there.
 async function handleSave(request, env) {
   let body;
   try {
@@ -146,17 +171,31 @@ async function handleSave(request, env) {
     return json(request, 400, { error: 'Invalid JSON' });
   }
 
-  const { username, date, text } = body || {};
+  const { username, date, text, rev } = body || {};
   if (!USERNAMES.has(username)) return json(request, 400, { error: 'Unknown user' });
   if (!isRealDate(date)) return json(request, 400, { error: 'Invalid date' });
   if (typeof text !== 'string') return json(request, 400, { error: 'Invalid text' });
+  if (rev !== undefined && !(Number.isSafeInteger(rev) && rev >= 0)) return json(request, 400, { error: 'Invalid revision' });
 
   const trimmed = text.trim();
   if (trimmed.length > MAX_NOTE_LENGTH) return json(request, 400, { error: 'Note is too long' });
 
-  await updateJsonFile(env, 'notes.json', `chore: update note for ${username} on ${date}`, notes =>
-    (notes[username]?.[date] || '') === trimmed ? null : applyNote(notes, username, date, trimmed));
-  return json(request, 200, { ok: true });
+  let saved;
+  try {
+    saved = await updateJsonFile(env, 'notes.json', `chore: update note for ${username} on ${date}`, notes => {
+      const current = notes[username]?.[date] || '';
+      if (current === trimmed) return null;
+      const currentRev = revisionOf(notes, username, date);
+      if (rev !== undefined && rev !== currentRev) throw new NoteConflict(current, currentRev);
+      return applyNote(notes, username, date, trimmed, currentRev + 1);
+    });
+  } catch (err) {
+    if (err instanceof NoteConflict) {
+      return json(request, 409, { error: 'The note was changed on another device', text: err.text, rev: err.rev });
+    }
+    throw err;
+  }
+  return json(request, 200, { ok: true, rev: revisionOf(saved, username, date) });
 }
 
 // Thrown when the day a save targets changed on the server after the browser read it.
@@ -294,7 +333,7 @@ async function handleGoalSave(request, env) {
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
@@ -302,7 +341,9 @@ export default {
 
     try {
       if (request.method === 'GET' && pathname === '/notes') {
-        return json(request, 200, (await readJsonFile(env, 'notes.json')).data);
+        // The notes alone, as pages from before revisions expect; with ?revisions, { notes, revisions } (REVISIONS_KEY).
+        const { [REVISIONS_KEY]: revisions = {}, ...notes } = (await readJsonFile(env, 'notes.json')).data;
+        return json(request, 200, searchParams.has('revisions') ? { notes, revisions } : notes);
       }
       if (request.method === 'GET' && pathname === '/meetings') {
         return json(request, 200, (await readJsonFile(env, 'meetings.json')).data);

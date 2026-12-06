@@ -214,13 +214,6 @@ async function main() {
   // Always run up to the last finished day, zero-filling days nobody logged.
   const globalEnd = lastDay < globalStart ? new Date(globalStart) : lastDay;
 
-  const labels = [];
-  const cur = new Date(globalStart);
-  while (cur <= globalEnd) {
-    labels.push(cur.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }));
-    cur.setUTCDate(cur.getUTCDate() + 1);
-  }
-
   const users = validResults.map(u =>
     processHabit(u.username, u.displayName, u.habit, globalStart, globalEnd)
   );
@@ -242,7 +235,6 @@ async function main() {
     updatedAt: new Date().toISOString(),
     startDate: globalStart.toISOString().slice(0, 10),
     endDate: globalEnd.toISOString().slice(0, 10),
-    labels,
     goals: GOALS,
     users
   }, null, 2));

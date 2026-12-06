@@ -11,6 +11,8 @@ const GROUP_TIME_ZONE_LABEL = 'Athens time';
 // Custom goals (the goals page offers them, the worker checks them): at most this many running at once, each with a
 // deadline from today up to this many months ahead.
 const MAX_CUSTOM_GOALS = 3;
+// The longest note, in characters: the note box stops there and the worker refuses longer ones.
+const NOTE_LENGTH_LIMIT = 200;
 const CUSTOM_MONTHS_AHEAD = 3;
 // The worker that saves notes, meetings and goals (worker/worker.js).
 const API_URL = 'https://grind-grid-worker.castawayfocuspirate-a34.workers.dev';
@@ -384,11 +386,13 @@ async function loadData() {
   jsonData = await res.json();
 
   if (!jsonData.startDate) throw new Error('data.json is missing startDate');
-  // An older cached data.json already has daily in hours.
-  for (const user of jsonData.users) {
-    if (user.dailyMinutes) user.daily = user.dailyMinutes.map(m => m / 60);
-  }
+  for (const user of jsonData.users) user.daily = user.dailyMinutes.map(m => m / 60);
   DATA_START = new Date(jsonData.startDate + 'T00:00:00Z');
+}
+
+// The index of the newest day in data.json (its endDate).
+function lastDataIdx() {
+  return Math.round((utcDate(jsonData.endDate) - DATA_START) / DAY_MS);
 }
 
 function showError(errorEl, err) {
@@ -437,7 +441,7 @@ async function initRangePage({ render, errorEl, onData }) {
     }
 
     // Future dates still stop at the latest available data point.
-    const lastIdx = jsonData.labels.length - 1;
+    const lastIdx = lastDataIdx();
     endIdx = Math.min(endIdx, lastIdx);
     startIdx = Math.min(startIdx, endIdx);
 
@@ -454,7 +458,7 @@ async function initRangePage({ render, errorEl, onData }) {
   try {
     await loadData();
 
-    const lastIdx = jsonData.labels.length - 1;
+    const lastIdx = lastDataIdx();
     const lastDate = toDateStr(idxToDate(lastIdx));
     // By default: from the start of the newest day's year up to the newest day.
     const defaultFrom = lastDate.slice(0, 4) + '-01-01';
@@ -489,7 +493,7 @@ async function initRangePage({ render, errorEl, onData }) {
 // For fetch-data.js (Node) and the worker; a page has no `module`, so this does nothing there.
 if (typeof module !== 'undefined') {
   module.exports = {
-    GROUP_TIME_ZONE, MAX_CUSTOM_GOALS, CUSTOM_MONTHS_AHEAD,
+    GROUP_TIME_ZONE, MAX_CUSTOM_GOALS, CUSTOM_MONTHS_AHEAD, NOTE_LENGTH_LIMIT,
     utcDate, groupToday, addDays, daysInRange, weekStartOf, monthEndOf, addMonths
   };
 }

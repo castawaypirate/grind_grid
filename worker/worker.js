@@ -4,7 +4,7 @@
 // The custom goal limits and the date helpers are the pages' own, from common.js (wrangler bundles it in), so the worker
 // and the goals page agree on them; groupToday() is the date in the group's time zone, also set there.
 import {
-  MAX_CUSTOM_GOALS, CUSTOM_MONTHS_AHEAD,
+  MAX_CUSTOM_GOALS, CUSTOM_MONTHS_AHEAD, NOTE_LENGTH_LIMIT,
   groupToday, addDays, daysInRange, weekStartOf, monthEndOf, addMonths
 } from '../common.js';
 
@@ -14,7 +14,6 @@ const CONTENTS_URL = REPO_API_URL + '/contents/';
 const FETCH_WORKFLOW_URL = REPO_API_URL + '/actions/workflows/fetch.yml/dispatches';
 const BRANCH = 'main';
 const USERNAMES = new Set(['castawaypirate', 'barbalias', 'Spl4sssh', 'jimmy_hawkins']);
-const MAX_NOTE_LENGTH = 200;
 // notes.json also keeps each note's revision under this key, as { username: { date: n } }. A note's revision goes up by
 // one with each change of it, a delete too, so a page can send the revision its edit started from, and a note changed
 // meanwhile isn't overwritten (see handleSave). A note not listed is at 0, as is every note from before revisions.
@@ -178,7 +177,7 @@ async function handleSave(request, env) {
   if (rev !== undefined && !(Number.isSafeInteger(rev) && rev >= 0)) return json(request, 400, { error: 'Invalid revision' });
 
   const trimmed = text.trim();
-  if (trimmed.length > MAX_NOTE_LENGTH) return json(request, 400, { error: 'Note is too long' });
+  if (trimmed.length > NOTE_LENGTH_LIMIT) return json(request, 400, { error: 'Note is too long' });
 
   let saved;
   try {

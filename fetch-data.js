@@ -117,13 +117,45 @@ function processHabit(username, displayName, habit, globalStart, globalEnd) {
   return { username, displayName, habitTitle: habit.title.trim(), dailyMinutes };
 }
 
-// The last day data.json has, or null when there is no readable data.json.
-function savedEndDate() {
+// A user's minutes may drop this much over the days data.json already has before the new data is refused: the larger
+// of HISTORY_DROP_MINUTES and HISTORY_DROP_SHARE of what they had. Logging late only adds minutes, so a bigger drop
+// likely means the site lost data or answered with less of it, which would zero that history on the charts.
+const HISTORY_DROP_MINUTES = 120;
+const HISTORY_DROP_SHARE = 0.01;
+
+// The users whose total minutes over the days in saved (data.json as it was) drop by more than the tolerance in users
+// (the new data, starting at startDate), as messages. Users no longer in USERS aren't checked: dropping one is on purpose.
+function historyDrops(saved, users, startDate) {
+  const drops = [];
+  if (!saved || !Array.isArray(saved.users) || !saved.startDate) return drops;
+  const offset = Math.round((utcDate(saved.startDate) - utcDate(startDate)) / 86400000);
+  for (const old of saved.users) {
+    const now = users.find(u => u.username === old.username);
+    if (!now || !Array.isArray(old.dailyMinutes)) continue;
+    let before = 0, after = 0;
+    old.dailyMinutes.forEach((minutes, i) => {
+      before += minutes || 0;
+      after += now.dailyMinutes[i + offset] || 0;
+    });
+    if (before - after > Math.max(HISTORY_DROP_MINUTES, before * HISTORY_DROP_SHARE)) {
+      drops.push(`${old.username}: ${before} minutes over the saved days, now ${after}`);
+    }
+  }
+  return drops;
+}
+
+// data.json as it is, or null when there is no readable one.
+function savedData() {
   try {
-    return JSON.parse(fs.readFileSync('data.json', 'utf8')).endDate || null;
+    return JSON.parse(fs.readFileSync('data.json', 'utf8'));
   } catch (e) {
     return null;
   }
+}
+
+// The last day data.json has, or null when there is no readable data.json.
+function savedEndDate() {
+  return savedData()?.endDate || null;
 }
 
 async function main() {
@@ -192,6 +224,19 @@ async function main() {
   const users = validResults.map(u =>
     processHabit(u.username, u.displayName, u.habit, globalStart, globalEnd)
   );
+
+  // Keep the saved history rather than lose some of it, unless ALLOW_HISTORY_DROP says the drop is meant (a habit
+  // changed or old entries were deleted on the site): see fetch.yml's allow_history_drop.
+  const drops = historyDrops(savedData(), users, globalStart.toISOString().slice(0, 10));
+  if (drops.length) {
+    console.error('History lost: ' + drops.join('; '));
+    if (process.env.ALLOW_HISTORY_DROP === 'true') {
+      console.log('ALLOW_HISTORY_DROP is set, so writing data.json anyway');
+    } else {
+      console.error('Leaving data.json unchanged. If the drop is meant, run the workflow by hand with allow_history_drop ticked.');
+      process.exit(1);
+    }
+  }
 
   fs.writeFileSync('data.json', JSON.stringify({
     updatedAt: new Date().toISOString(),

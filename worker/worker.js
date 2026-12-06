@@ -208,26 +208,35 @@ async function handleMeetingSave(request, env) {
     return json(request, 400, { error: 'Invalid JSON' });
   }
 
-  // expected is the time the browser last saw on date ('' for none). Leaving it out skips that check (older pages).
-  const { date, time, from, expected } = body || {};
+  // expected is the time the browser last saw on date ('' for none), fromExpected the same for from when moving.
+  // Leaving either out skips that check (older pages).
+  const { date, time, from, expected, fromExpected } = body || {};
   if (!isRealDate(date)) return json(request, 400, { error: 'Invalid date' });
   if (from !== undefined && from !== null && !isRealDate(from)) return json(request, 400, { error: 'Invalid previous date' });
   if (typeof time !== 'string' || (time && !TIME_PATTERN.test(time))) return json(request, 400, { error: 'Invalid time' });
   if (expected !== undefined && (typeof expected !== 'string' || (expected && !TIME_PATTERN.test(expected)))) {
     return json(request, 400, { error: 'Invalid expected time' });
   }
+  if (fromExpected !== undefined && (!from || typeof fromExpected !== 'string' || (fromExpected && !TIME_PATTERN.test(fromExpected)))) {
+    return json(request, 400, { error: 'Invalid previous expected time' });
+  }
 
   const message = meetingMessage(date, time, from);
+  let conflictDate = date;
   try {
     await updateJsonFile(env, 'meetings.json', message, meetings => {
       // Someone else changed this day since the browser loaded it, so don't overwrite their meeting.
       if (expected !== undefined && (meetings[date] || '') !== expected) throw new MeetingConflict();
       if (from && from !== date && meetings[date]) throw new MeetingConflict();
+      if (from && fromExpected !== undefined && (meetings[from] || '') !== fromExpected) {
+        conflictDate = from;
+        throw new MeetingConflict();
+      }
       const updated = applyMeeting(meetings, date, time, from);
       return JSON.stringify(updated) === JSON.stringify(sortedByKey(meetings)) ? null : updated;
     });
   } catch (err) {
-    if (err instanceof MeetingConflict) return json(request, 409, { error: 'Someone else changed the meeting on ' + date });
+    if (err instanceof MeetingConflict) return json(request, 409, { error: 'Someone else changed the meeting on ' + conflictDate, date: conflictDate });
     throw err;
   }
   return json(request, 200, { ok: true });

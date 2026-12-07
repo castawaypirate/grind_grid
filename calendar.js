@@ -1,6 +1,6 @@
 // Month calendar: a dot for each user who logged time that day, the day's square in the color of who logged the
 // most, plus the group's meetings. Needs common.js.
-const USER_COLORS = ['#4d96ff', '#27ae60', '#8e44ad', '#e67e22'];
+const USER_COLORS = ['#4d96ff', '#8e44ad', '#e74c3c', '#e67e22'];
 const REFRESH_MS = 60000;
 
 let meetings = {};

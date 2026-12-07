@@ -101,11 +101,21 @@ test('periodSuggestions: past weeks with time logged, most recent first, the bes
 
 test('customSuggestion: the same number of days just before the days left', () => {
   const { run } = page();
-  assert.deepEqual(plain(run(`customSuggestion(user, '2026-12-08')`)), [
+  assert.deepEqual(plain(run(`customSuggestion(user, '2026-11-03', '2026-12-08')`)), [
     { label: 'Previous 3 days (3–5 Dec)', minutes: 240, fills: 'plus' }
   ]);
-  assert.deepEqual(plain(run(`customSuggestion(user, '2026-12-05')`)), []);
-  assert.deepEqual(plain(run(`customSuggestion(user, '')`)), []);
+  assert.deepEqual(plain(run(`customSuggestion(user, '2026-11-03', '2026-12-05')`)), []);
+  assert.deepEqual(plain(run(`customSuggestion(user, '2026-11-03', '')`)), []);
+  assert.deepEqual(plain(run(`customSuggestion(user, '', '2026-12-08')`)), []);
+});
+
+test('customSuggestion: a goal that starts on a later day goes by its own days', () => {
+  const { run } = page();
+  // Mon 14 Dec to Sun 20 Dec is 7 days: the 7 days up to 5 Dec are 29 Nov to 4 Dec at 60 and 5 Dec at 120.
+  assert.deepEqual(plain(run(`customSuggestion(user, '2026-12-14', '2026-12-20')`)), [
+    { label: 'Previous 7 days (29 Nov – 5 Dec)', minutes: 480, fills: 'plus' }
+  ]);
+  assert.deepEqual(plain(run(`customSuggestion(user, '2026-12-14', '2026-12-13')`)), []);
 });
 
 test('goalName', () => {

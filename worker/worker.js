@@ -301,15 +301,16 @@ class GoalError extends Error {
 }
 
 // Checks a goal from the browser and returns it as stored (without id), or throws a GoalError.
-// Week and month goals can only be set for the current ones; a custom deadline is today up to CUSTOM_MONTHS_AHEAD ahead.
+// Week and month goals can only be set for the current ones; a custom deadline is today up to CUSTOM_MONTHS_AHEAD ahead,
+// and it may start on any day up to its deadline, a later day than today included.
 function checkGoal(goal, today) {
   const { kind, start, end, minutes } = goal || {};
   if (!GOAL_KINDS.has(kind)) throw new GoalError(400, 'Invalid goal kind');
   if (!isRealDate(start) || !isRealDate(end) || start > end) throw new GoalError(400, 'Invalid goal dates');
   if (kind === 'week' && (start !== weekStartOf(today) || end !== addDays(start, 6))) throw new GoalError(400, 'A week goal is for this week');
   if (kind === 'month' && (start !== today.slice(0, 8) + '01' || end !== monthEndOf(today))) throw new GoalError(400, 'A month goal is for this month');
-  if (kind === 'custom' && (start > today || end < today || end > addMonths(today, CUSTOM_MONTHS_AHEAD))) {
-    throw new GoalError(400, 'A custom goal starts by today and ends today to ' + CUSTOM_MONTHS_AHEAD + ' months ahead');
+  if (kind === 'custom' && (end < today || end > addMonths(today, CUSTOM_MONTHS_AHEAD))) {
+    throw new GoalError(400, 'A custom goal ends today to ' + CUSTOM_MONTHS_AHEAD + ' months ahead');
   }
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > daysInRange(start, end) * 1440) throw new GoalError(400, 'Invalid goal hours');
   return { kind, start, end, minutes };

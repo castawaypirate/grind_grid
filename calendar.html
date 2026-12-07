@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="page.css">
 <style>
-:root{--winner-mix:16%;--winner-hover-mix:26%;--meeting-bg:#e0ecff;--meeting-hover:#d4e4ff;--meeting-text:#1d4ed8;--past-hover:#e9eef4}
-:root[data-theme="dark"]{--winner-mix:22%;--winner-hover-mix:32%;--meeting-bg:rgba(77,150,255,0.16);--meeting-hover:rgba(77,150,255,0.24);--meeting-text:#93c5fd;--past-hover:#2a2a44}
+:root{--winner-mix:32%;--winner-hover-mix:42%;--cell-border:#b8c4d4;--meeting-bg:#e0ecff;--meeting-hover:#d4e4ff;--meeting-text:#1d4ed8;--past-hover:#e9eef4}
+:root[data-theme="dark"]{--winner-mix:32%;--winner-hover-mix:42%;--cell-border:#5a5a80;--meeting-bg:rgba(77,150,255,0.16);--meeting-hover:rgba(77,150,255,0.24);--meeting-text:#93c5fd;--past-hover:#2a2a44}
 .container{max-width:1000px;margin:0 auto}
 .subtitle strong{color:var(--text)}
 .error{padding:1rem;margin-bottom:1rem}
@@ -23,10 +23,10 @@
 .legend{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin-bottom:1rem;font-size:0.8rem;color:var(--text-soft)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
-.calendar{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.calendar{background:var(--surface);border:1px solid var(--cell-border);border-radius:8px;overflow:hidden}
 .weekdays,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.weekdays div{padding:8px 10px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border)}
-.cell{position:relative;min-height:104px;padding:6px 8px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:background .12s}
+.weekdays div{padding:8px 10px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--cell-border)}
+.cell{position:relative;min-height:104px;padding:6px 8px;border-right:1px solid var(--cell-border);border-bottom:1px solid var(--cell-border);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:background .12s}
 .cell:nth-child(7n){border-right:none}
 .cell:nth-last-child(-n+7){border-bottom:none}
 .cell:hover{background:var(--surface-alt)}

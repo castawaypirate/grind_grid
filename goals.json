@@ -26,6 +26,13 @@
       "minutes": 7376
     },
     {
+      "id": "b014daa6",
+      "kind": "month",
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "minutes": 9600
+    },
+    {
       "id": "f14d0e34",
       "kind": "week",
       "start": "2026-12-07",

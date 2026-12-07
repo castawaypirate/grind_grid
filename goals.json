@@ -15,6 +15,13 @@
       "start": "2026-11-01",
       "end": "2026-11-30",
       "minutes": 7376
+    },
+    {
+      "id": "66ca7f7d",
+      "kind": "custom",
+      "start": "2026-12-20",
+      "end": "2027-01-23",
+      "minutes": 9000
     }
   ],
   "jimmy_hawkins": [

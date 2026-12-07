@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       allow_history_drop:
-        description: Save the data even if someone's saved minutes went down (old entries were deleted or cut on the site)
+        description: Save the data even if someone's saved minutes went down (old entries were deleted or cut on the site), or a changed site username's history doesn't match
         type: boolean
         default: false
 
@@ -72,6 +72,9 @@ jobs:
             echo '"API changed" means lifeofdiscipline.com answered in a shape fetch-data.js does not know, so the script needs updating.'
             echo '"Site not reachable" or "Site error" usually clears up by itself on a later run.'
             echo '"History lost" means someone'"'"'s minutes on days already saved went down, so the new data was not saved. If that is meant (old entries were deleted or cut on the site), run the workflow by hand with allow_history_drop ticked.'
+            echo '"No account" means lifeofdiscipline.com has no user with that username: if they changed it, add site with the new one to their entry in USERS in fetch-data.js (README.md, Nightly fetch).'
+            echo '"Not their account" means the site username in USERS was changed, but none of that account'"'"'s habits has their saved history: check the username. If their history really changed, run the workflow by hand with allow_history_drop ticked.'
+            echo '"Both changed" means USERS changed someone'"'"'s site username and habit at once: change the site username, let a fetch run, then the habit.'
             echo '"Habit not found" means someone removed the habit being charted, or renamed it and changed its history too much to be recognized (90% of their logged days must match): put its new title in USERS in fetch-data.js. "the title USERS was changed to" means USERS names a habit they do not have (yet): check the title.'
             echo
             echo '```'

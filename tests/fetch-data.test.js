@@ -2,7 +2,7 @@
 // Loading it doesn't fetch: main() runs only for `node fetch-data.js`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickHabit, habitSwitched, historyMatch, processHabit, historyDrops, lastFinishedDayUTC } = require('../fetch-data.js');
+const { pickHabit, habitSwitched, siteChanged, profileUrl, historyMatch, processHabit, historyDrops, lastFinishedDayUTC } = require('../fetch-data.js');
 const { groupToday, addDays } = require('../common.js');
 
 const USER = { username: 'castawaypirate', habit: 'Noodling' };
@@ -155,7 +155,62 @@ test('pickHabit accepts a habit with no heatmap and entries with no value', () =
 test('processHabit gives whole minutes for every day of the range, 0 for days not logged', () => {
   const habit = { title: ' Noodling ', heatmap: [{ day: '2026-12-01', value: 30.4 }, { day: '2026-12-03', value: null }, { day: '2026-12-04', value: 59.6 }, { day: '2026-11-01', value: 5 }] };
   const user = processHabit({ username: 'castawaypirate', displayName: 'CastawayPirate', habit: 'noodling ' }, habit, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-04T00:00:00Z'));
-  assert.deepEqual(user, { username: 'castawaypirate', displayName: 'CastawayPirate', habitTitle: 'Noodling', configuredHabit: 'noodling', dailyMinutes: [30, 0, 0, 60] });
+  assert.deepEqual(user, { username: 'castawaypirate', displayName: 'CastawayPirate', siteUsername: 'castawaypirate', habitTitle: 'Noodling', configuredHabit: 'noodling', dailyMinutes: [30, 0, 0, 60] });
+  const moved = processHabit({ username: 'castawaypirate', site: 'pirate2', displayName: 'CastawayPirate', habit: 'Noodling' }, habit, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'));
+  assert.equal(moved.username, 'castawaypirate');
+  assert.equal(moved.siteUsername, 'pirate2');
+});
+
+// The site username: castawaypirate's ID stays, their account on lifeofdiscipline.com is now "pirate2".
+const MOVED = { ...USER, site: 'pirate2' };
+
+test('profileUrl asks for the site username, or the username when there is none', () => {
+  assert.match(profileUrl(USER), /input=%7B%22username%22%3A%22castawaypirate%22%7D$/);
+  assert.match(profileUrl(MOVED), /input=%7B%22username%22%3A%22pirate2%22%7D$/);
+});
+
+test('siteChanged: the site username in USERS differs from the one data.json was fetched with', () => {
+  const before = savedNoodling.users[0];
+  // A data.json from before site usernames fetched by the username.
+  assert.equal(siteChanged(USER, before), false);
+  assert.equal(siteChanged(MOVED, before), true);
+  assert.equal(siteChanged(MOVED, { ...before, siteUsername: 'pirate2' }), false);
+  assert.equal(siteChanged(USER, { ...before, siteUsername: 'pirate2' }), true);
+  // Not in data.json yet: nothing to check against.
+  assert.equal(siteChanged(MOVED, null), false);
+});
+
+test('pickHabit: a username nobody has on the site is "No account", saying to set the new one', () => {
+  // What the site answered for a made-up username.
+  const nobody = { result: { data: { profile: null, habits: [] } } };
+  assert.throws(() => pickHabit(USER, nobody, savedNoodling),
+    { message: /^No account for castawaypirate: lifeofdiscipline.com has no user "castawaypirate"\. If they changed their username, set the new one as site/ });
+  assert.throws(() => pickHabit(MOVED, nobody, savedNoodling), { message: /^No account for castawaypirate \(site: pirate2\): .*no user "pirate2"/ });
+});
+
+test('pickHabit: after the site username changes, the account is used only if a habit has their history', () => {
+  const guitar = habitWith('Guitar', history);
+  assert.equal(pickHabit(MOVED, answer([habitWith('Reading', [30]), guitar]), savedNoodling), guitar);
+  // Someone else's account with a habit of the same title: the title alone isn't enough.
+  const strangers = habitWith('Noodling', [90, 90, 90, 90, 90, 90, 90, 90, 90, 90]);
+  assert.throws(() => pickHabit(MOVED, answer([strangers]), savedNoodling),
+    { message: /^Not their account for castawaypirate \(site: pirate2\): .*none of the account's habits has castawaypirate's saved history \(its habits: "Noodling"\)/ });
+  assert.throws(() => pickHabit(MOVED, answer([guitar, habitWith('Guitar 2', history)]), savedNoodling),
+    { message: /more than one of the account's habits/ });
+  // Once data.json has the new site username, it's back to the title.
+  const fetchedAsPirate2 = { ...savedNoodling, users: [{ ...savedNoodling.users[0], siteUsername: 'pirate2' }] };
+  assert.equal(pickHabit(MOVED, answer([strangers]), fetchedAsPirate2), strangers);
+});
+
+test('pickHabit: the site username and the habit changed at once is refused', () => {
+  assert.throws(() => pickHabit({ ...MOVED, habit: 'Guitar' }, answer([habitWith('Guitar', history)]), savedNoodling),
+    { message: /^Both changed for castawaypirate \(site: pirate2\)/ });
+});
+
+test('pickHabit: allow_history_drop takes the new account by title, for history that really changed', () => {
+  const restarted = habitWith('Noodling', [0, 0, 0, 0, 0, 0, 0, 0, 0, 30]);
+  assert.throws(() => pickHabit(MOVED, answer([restarted]), savedNoodling), { message: /^Not their account/ });
+  assert.equal(pickHabit(MOVED, answer([restarted]), savedNoodling, true), restarted);
 });
 
 test('lastFinishedDayUTC is the day before today in Athens', () => {

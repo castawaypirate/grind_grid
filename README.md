@@ -43,6 +43,9 @@ before pushing a page change that needs it.
   minutes went down on purpose (old entries were deleted or cut on the site).
 - To chart another of someone's habits, change their `habit` in `USERS` in `fetch-data.js`. The next fetch switches
   to it. A habit renamed on the site is followed without a change.
+- If someone changes their username on lifeofdiscipline.com, add `site: 'theirNewName'` to their entry in `USERS`
+  and change nothing else: `username` is their ID in Grind Grid, and their goals and notes are kept under it. You can
+  change `displayName` too. The next fetch uses the new account only if one of its habits has their saved history.
 
 ## Issues the workflow opens
 
@@ -53,6 +56,7 @@ before pushing a page change that needs it.
 
 ## Adding a person
 
-1. Add them to `USERS` in `fetch-data.js` (username, display name, the habit's title on lifeofdiscipline.com).
-2. Add the username to `USERNAMES` in `worker/worker.js`, then deploy the worker.
+1. Add them to `USERS` in `fetch-data.js` (username, display name, the habit's title on lifeofdiscipline.com). The
+   username becomes their ID in Grind Grid and never changes, even if they change it on the site.
+2. Add the same username to `USERNAMES` in `worker/worker.js`, then deploy the worker.
 3. Give them a colour in `USER_COLORS` at the top of `calendar.js` (it has 4).

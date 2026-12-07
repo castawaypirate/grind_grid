@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-07T01:26:09.165Z",
+  "updatedAt": "2026-12-07T23:59:55.269Z",
   "startDate": "2025-05-11",
-  "endDate": "2026-12-06",
+  "endDate": "2026-12-07",
   "goals": {
     "daily": 5
   },
@@ -9,6 +9,7 @@
     {
       "username": "castawaypirate",
       "displayName": "CastawayPirate",
+      "siteUsername": "castawaypirate",
       "habitTitle": "Noodling",
       "configuredHabit": "Noodling",
       "dailyMinutes": [
@@ -586,12 +587,14 @@
         396,
         166,
         106,
-        0
+        321,
+        347
       ]
     },
     {
       "username": "barbalias",
       "displayName": "Barbalias",
+      "siteUsername": "barbalias",
       "habitTitle": "USMLE STEP 1",
       "configuredHabit": "USMLE STEP 1",
       "dailyMinutes": [
@@ -1169,12 +1172,14 @@
         184,
         114,
         60,
-        68
+        68,
+        342
       ]
     },
     {
       "username": "Spl4sssh",
       "displayName": "Spl4sssh",
+      "siteUsername": "Spl4sssh",
       "habitTitle": "Creating Worlds",
       "configuredHabit": "Creating Worlds",
       "dailyMinutes": [
@@ -1752,12 +1757,14 @@
         521,
         512,
         574,
-        643
+        643,
+        0
       ]
     },
     {
       "username": "jimmy_hawkins",
       "displayName": "Jimmy_hawkins",
+      "siteUsername": "jimmy_hawkins",
       "habitTitle": "Research",
       "configuredHabit": "Research",
       "dailyMinutes": [
@@ -2334,6 +2341,7 @@
         300,
         330,
         390,
+        0,
         0,
         0
       ]

@@ -1,5 +1,11 @@
 {
   "castawaypirate": {
-    "2026-11-01": "Athens expedition"
+    "2026-11-01": "Athens expedition",
+    "2026-11-30": "test"
+  },
+  "_revisions": {
+    "castawaypirate": {
+      "2026-11-30": 1
+    }
   }
 }

@@ -8,6 +8,15 @@
       "minutes": 10800
     }
   ],
+  "barbalias": [
+    {
+      "id": "c0d6f044",
+      "kind": "month",
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "minutes": 5400
+    }
+  ],
   "castawaypirate": [
     {
       "id": "c28306b8",

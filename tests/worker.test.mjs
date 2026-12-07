@@ -171,7 +171,8 @@ test('goals: only this week, this month, and custom deadlines up to 3 months ahe
     { kind: 'month', start: '2026-12-01', end: '2026-12-30', minutes: 60 },
     custom('2026-12-05'),
     custom('2027-03-07'),
-    { ...custom('2026-12-20'), start: '2026-12-07' },
+    { ...custom('2026-12-20'), start: '2026-12-21' },
+    { ...custom('2027-03-07'), start: '2027-03-07' },
     { ...week, minutes: 0 },
     { ...week, minutes: 1.5 },
     { ...week, minutes: 7 * 1440 + 1 },
@@ -182,6 +183,17 @@ test('goals: only this week, this month, and custom deadlines up to 3 months ahe
   assert.equal((await setGoal(env, custom('2027-03-06'))).status, 200);
   assert.equal((await setGoal(env, { ...custom('2026-12-06'), start: '2025-01-01', minutes: 7 * 1440 })).status, 200);
   assert.equal((await setGoal(env, { ...week, minutes: 7 * 1440 })).status, 200);
+});
+
+test('goals: a custom goal may start on a later day, up to its deadline, and counts as running', async () => {
+  fakeGitHub();
+  const env = makeEnv();
+  assert.equal((await setGoal(env, { ...custom('2026-12-20', 7 * 1440 + 1), start: '2026-12-14' })).status, 400);
+  assert.equal((await setGoal(env, { ...custom('2026-12-20'), start: '2026-12-14' })).status, 200);
+  assert.equal((await setGoal(env, { ...custom('2027-03-06'), start: '2027-03-06' })).status, 200);
+  assert.equal((await setGoal(env, custom('2026-12-10'))).status, 200);
+  const r = await setGoal(env, { ...custom('2027-01-31'), start: '2027-01-01' });
+  assert.deepEqual([r.status, r.json.error], [409, 'There are already 3 custom goals running']);
 });
 
 test('goals: at most 3 custom goals running; edit and delete by id', async () => {

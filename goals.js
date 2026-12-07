@@ -172,10 +172,12 @@ function periodSuggestions(user, kind) {
   return list;
 }
 
-// For a custom goal: the hours of the same number of days just before the days left.
-function customSuggestion(user, deadline) {
-  const firstLeft = addDays(dataEnd, 1);
-  if (!deadline || deadline < firstLeft) return [];
+// For a custom goal: the hours of the same number of days as the days left (from its start, for a goal that starts
+// on a later day), taken just before the newest day in data.json.
+function customSuggestion(user, goalStart, deadline) {
+  if (!goalStart || !deadline) return [];
+  const firstLeft = maxDate(goalStart, addDays(dataEnd, 1));
+  if (deadline < firstLeft) return [];
   const days = daysInRange(firstLeft, deadline);
   const start = addDays(dataEnd, -(days - 1));
   const minutes = loggedMinutes(user, start, dataEnd);
@@ -258,14 +260,18 @@ function goalRow(user, goal) {
 
   const need = el('div', 'goal-need');
   let why = null;
+  const today = groupToday();
+  // A goal that starts on a later day says so first: "Starts Mon 14 Dec · need 2h/day for 7 days".
+  const notStarted = !reached && goal.start > today;
+  if (notStarted) need.append('Starts ' + dayLabel(goal.start) + ' · ');
   if (reached) {
     need.classList.add('reached');
     need.textContent = 'Goal reached 🎉' + (p.remaining < 0 ? ' +' + formatMinutes(-p.remaining) + ' over' : '');
   } else if (p.perDay > DAY_MINUTES) {
     need.classList.add('out-of-reach');
-    need.textContent = 'Out of reach: it would take ' + formatMinutes(p.perDay) + ' a day for ' + p.daysLeft + ' day' + (p.daysLeft === 1 ? '' : 's');
+    need.append((notStarted ? 'out' : 'Out') + ' of reach: it would take ' + formatMinutes(p.perDay) + ' a day for ' + p.daysLeft + ' day' + (p.daysLeft === 1 ? '' : 's'));
   } else {
-    need.append('Need ', el('strong', '', formatMinutes(p.perDay) + '/day'), ' for ' + p.daysLeft + ' day' + (p.daysLeft === 1 ? '' : 's'));
+    need.append(notStarted ? 'need ' : 'Need ', el('strong', '', formatMinutes(p.perDay) + '/day'), ' for ' + p.daysLeft + ' day' + (p.daysLeft === 1 ? '' : 's'));
     // How the newest day moved it: a short day leaves more for each day left (red), a long one less (green).
     if (p.was !== null && p.was !== p.perDay) {
       const up = p.perDay > p.was;
@@ -276,7 +282,6 @@ function goalRow(user, goal) {
   }
   // While the nightly fetch is behind, the days left start before today and their hours aren't counted yet. Say so,
   // rather than let "for 10 days" quietly include days that have passed.
-  const today = groupToday();
   if (!reached && p.firstLeft < today) {
     need.append(' from ' + dayLabel(p.firstLeft) + ' · ' + hoursOf(p.firstLeft, addDays(today, -1)) + ' aren’t in yet');
   }
@@ -595,7 +600,7 @@ function goalEditor(user, kind, customId) {
   let startInput = null;
   let endInput = null;
   if (kind === 'custom') {
-    startInput = dateInput('Counting from', toDateStr(DATA_START), today);
+    startInput = dateInput('Counting from', toDateStr(DATA_START), addMonths(today, CUSTOM_MONTHS_AHEAD));
     startInput.value = state.start;
     const fromStart = el('button', 'btn btn-secondary btn-small', 'From the beginning');
     fromStart.type = 'button';
@@ -672,8 +677,9 @@ function goalEditor(user, kind, customId) {
 
   function update() {
     const { start, end } = current();
-    const datesOk = /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && start <= today && end >= today
-      && (kind !== 'custom' || end <= addMonths(today, CUSTOM_MONTHS_AHEAD));
+    // A custom goal may start on a later day, up to its deadline.
+    const datesOk = /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && start <= end && end >= today
+      && (kind === 'custom' ? end <= addMonths(today, CUSTOM_MONTHS_AHEAD) : start <= today);
     const logged = datesOk ? loggedMinutes(user, start, minDate(end, dataEnd)) : 0;
     loggedEl.textContent = datesOk ? formatMinutes(logged) : '—';
 
@@ -687,7 +693,7 @@ function goalEditor(user, kind, customId) {
       plus.set(total.value() - logged);
     }
 
-    const suggestions = kind === 'custom' ? customSuggestion(user, datesOk ? end : null) : periodSuggestions(user, kind);
+    const suggestions = kind === 'custom' ? customSuggestion(user, start, datesOk ? end : null) : periodSuggestions(user, kind);
     chips.replaceChildren(...suggestions.map(s => {
       const chip = el('button', 'chip' + (s.best ? ' best' : ''));
       chip.type = 'button';
@@ -713,7 +719,7 @@ function goalEditor(user, kind, customId) {
     const goal = { start, end, minutes: total.empty() ? 0 : total.value() };
     result.classList.remove('invalid');
     if (!datesOk) {
-      result.textContent = kind === 'custom' ? 'Pick a start by today and a deadline from today to ' + shortDate(addMonths(today, CUSTOM_MONTHS_AHEAD)) + '.' : '';
+      result.textContent = kind === 'custom' ? 'Pick a start up to the deadline and a deadline from today to ' + shortDate(addMonths(today, CUSTOM_MONTHS_AHEAD)) + '.' : '';
       result.classList.add('invalid');
       save.disabled = true;
       return;

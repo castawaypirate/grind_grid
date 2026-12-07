@@ -1,4 +1,5 @@
-// Month calendar: a dot for each user who logged time that day, plus the group's meetings. Needs common.js.
+// Month calendar: a dot for each user who logged time that day, the day's square in the color of who logged the
+// most, plus the group's meetings. Needs common.js.
 const USER_COLORS = ['#4d96ff', '#27ae60', '#8e44ad', '#e67e22'];
 const REFRESH_MS = 60000;
 
@@ -85,7 +86,11 @@ function buildCell(dateStr, inMonth, today, next) {
   num.textContent = day.getUTCDate() === 1 && !inMonth
     ? '1 ' + day.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
     : day.getUTCDate();
-  head.appendChild(num);
+  // The number and the dots stay together on the left; the "Next" tag goes on the right.
+  const dayEl = document.createElement('div');
+  dayEl.className = 'cell-day';
+  dayEl.appendChild(num);
+  head.appendChild(dayEl);
   cell.appendChild(head);
 
   let label = formatDayTitle(dateStr);
@@ -120,9 +125,18 @@ function buildCell(dateStr, inMonth, today, next) {
     const dots = document.createElement('div');
     dots.className = 'dots';
     const logged = [];
+    // The day's winner, who logged the most: the cell takes their color. A tie for the most has no winner.
+    let most = 0;
+    let winners = [];
     jsonData.users.forEach((user, i) => {
       const hours = hoursOn(user, dateStr);
       if (!hours) return;
+      if (hours > most) {
+        most = hours;
+        winners = [i];
+      } else if (hours === most) {
+        winners.push(i);
+      }
       const tip = user.displayName + ' — ' + formatDuration(hours * 60);
       const dot = document.createElement('span');
       dot.className = 'dot';
@@ -132,8 +146,13 @@ function buildCell(dateStr, inMonth, today, next) {
       logged.push(tip);
     });
     if (logged.length) {
-      cell.appendChild(dots);
+      dayEl.appendChild(dots);
       label += ', ' + logged.join(', ');
+    }
+    if (winners.length === 1) {
+      cell.classList.add('won');
+      cell.style.setProperty('--winner', userColor(winners[0]));
+      label += ', most: ' + jsonData.users[winners[0]].displayName;
     }
   }
 

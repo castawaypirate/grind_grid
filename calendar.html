@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="page.css">
 <style>
-:root{--meeting-bg:#e0ecff;--meeting-hover:#d4e4ff;--meeting-text:#1d4ed8;--past-hover:#e9eef4}
-:root[data-theme="dark"]{--meeting-bg:rgba(77,150,255,0.16);--meeting-hover:rgba(77,150,255,0.24);--meeting-text:#93c5fd;--past-hover:#2a2a44}
+:root{--winner-mix:16%;--winner-hover-mix:26%;--meeting-bg:#e0ecff;--meeting-hover:#d4e4ff;--meeting-text:#1d4ed8;--past-hover:#e9eef4}
+:root[data-theme="dark"]{--winner-mix:22%;--winner-hover-mix:32%;--meeting-bg:rgba(77,150,255,0.16);--meeting-hover:rgba(77,150,255,0.24);--meeting-text:#93c5fd;--past-hover:#2a2a44}
 .container{max-width:1000px;margin:0 auto}
 .subtitle strong{color:var(--text)}
 .error{padding:1rem;margin-bottom:1rem}
@@ -31,7 +31,8 @@
 .cell:nth-last-child(-n+7){border-bottom:none}
 .cell:hover{background:var(--surface-alt)}
 .cell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.cell-head{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.cell-head{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.cell-day{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
 .day-num{font-size:0.85rem;font-weight:500;padding:1px 7px;margin-left:-4px;border-radius:999px;white-space:nowrap}
 .other-month .day-num{color:var(--faint)}
 .other-month .dots{opacity:.5}
@@ -44,8 +45,12 @@
 .meeting-past{background:var(--surface-alt)}
 .meeting-past:hover{background:var(--past-hover)}
 .meeting-past .meeting-time{color:var(--muted)}
+/* The day's winner tints the square; after the meeting rules so it shows on meeting days too (an upcoming one keeps its ring). */
+.cell.won{background:color-mix(in srgb,var(--winner) var(--winner-mix),var(--surface))}
+.cell.other-month.won{background:color-mix(in srgb,var(--winner) calc(var(--winner-mix) / 2),var(--surface))}
+.cell.won:hover{background:color-mix(in srgb,var(--winner) var(--winner-hover-mix),var(--surface))}
 .meeting-local{margin-top:-4px;font-size:0.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.dots{display:flex;flex-wrap:wrap;gap:4px}
 #dotTip{position:fixed;z-index:1002;pointer-events:none;padding:6px 8px;background:rgba(0,0,0,0.8);border-radius:6px;color:#fff;font:bold 13px 'Courier New',Courier,monospace;white-space:nowrap}
 #dotTip[hidden]{display:none}
 #dayBox{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;width:360px;max-width:calc(100vw - 2rem);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:var(--shadow)}

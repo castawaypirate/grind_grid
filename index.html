@@ -16,11 +16,6 @@
 h1{margin-bottom:0.25rem}
 .subtitle{margin-bottom:2rem}
 .range-picker{margin-bottom:1rem}
-.refresh-unlock{display:flex;align-items:center;gap:6px}
-.refresh-unlock[hidden]{display:none}
-.refresh-unlock input{background:var(--input-bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font:inherit}
-#refreshStatus{color:var(--muted);font-size:0.85rem}
-#refreshStatus:empty,#refreshLink[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -39,14 +34,6 @@ h1{margin-bottom:0.25rem}
   <label>To <input type="date" id="dateTo"></label>
   <button id="applyBtn">Apply</button>
   <button id="latestBtn">Latest</button>
-  <button id="refreshBtn" type="button">Refresh now</button>
-  <form id="refreshUnlock" class="refresh-unlock" hidden>
-    <input id="refreshPasscode" type="password" placeholder="Passcode to refresh" autocomplete="off">
-    <button type="submit">OK</button>
-    <span id="refreshUnlockMsg" role="status" aria-live="polite"></span>
-  </form>
-  <span id="refreshStatus" role="status" aria-live="polite"></span>
-  <a id="refreshLink" href="https://github.com/castawaypirate/grind_grid/actions/workflows/fetch.yml" target="_blank" rel="noopener" hidden>See Actions</a>
   <label><input type="checkbox" id="notesToggle"> Notes</label>
 </div>
 <div id="rangeLabel" class="range-label"></div>
@@ -55,6 +42,7 @@ h1{margin-bottom:0.25rem}
 </div>
 <script src="common.js"></script>
 <script src="reminder.js"></script>
+<script src="refresh.js"></script>
 <script src="notes.js"></script>
 <script src="chart-tip.js"></script>
 <script>
@@ -248,103 +236,8 @@ function render(startIdx, endIdx) {
   }
 }
 
-const REFRESH_POLL_MS = 5000;
-// Pages publishing can add a minute or more after the data.json commit, so allow for it.
-const REFRESH_TIMEOUT_MS = 6 * 60 * 1000;
-
-async function currentUpdatedAt() {
-  try {
-    const res = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
-    return res.ok ? (await res.json()).updatedAt : undefined;
-  } catch (e) { return undefined; }
-}
-
-function initRefreshButton() {
-  const btn = document.getElementById('refreshBtn');
-  const status = document.getElementById('refreshStatus');
-  const link = document.getElementById('refreshLink');
-  const unlock = document.getElementById('refreshUnlock');
-  const passcode = document.getElementById('refreshPasscode');
-  const unlockMsg = document.getElementById('refreshUnlockMsg');
-  if (!btn) return;
-
-  const setStatus = text => { status.textContent = text; };
-  const setIdle = () => { btn.disabled = false; };
-
-  async function pollForNewData(before) {
-    const deadline = Date.now() + REFRESH_TIMEOUT_MS;
-    setStatus('Fetching… this can take a few minutes.');
-    while (Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, REFRESH_POLL_MS));
-      const now = await currentUpdatedAt();
-      if (now && now !== before) {
-        setStatus('Updated — reloading…');
-        await new Promise(resolve => setTimeout(resolve, 300));
-        location.reload();
-        return;
-      }
-    }
-    setStatus('Fetch didn’t finish.');
-    link.hidden = false;
-    setIdle();
-  }
-
-  async function startRefresh(savedPasscode) {
-    btn.disabled = true;
-    unlock.hidden = true;
-    setStatus('Starting…');
-    link.hidden = true;
-    const before = await currentUpdatedAt();
-    if (!before) { setStatus('Connection problem'); setIdle(); return; }
-    try {
-      const res = await fetch(API_URL + '/refresh', {
-        method: 'POST',
-        headers: { 'X-Notes-Passcode': savedPasscode }
-      });
-      if (res.status === 401) {
-        writeStorage(PASSCODE_KEY, null);
-        unlock.hidden = false;
-        unlockMsg.textContent = 'Wrong passcode';
-        setStatus('');
-        setIdle();
-        passcode.focus();
-        return;
-      }
-      if (res.status === 429) { setStatus(TOO_MANY_TRIES); setIdle(); return; }
-      if (!res.ok) { setStatus('Server error'); setIdle(); return; }
-      await pollForNewData(before);
-    } catch (e) {
-      setStatus('Connection problem');
-      setIdle();
-    }
-  }
-
-  btn.addEventListener('click', () => {
-    const saved = readStorage(PASSCODE_KEY);
-    if (saved) {
-      startRefresh(saved);
-    } else {
-      unlock.hidden = false;
-      unlockMsg.textContent = '';
-      setStatus('');
-      passcode.focus();
-    }
-  });
-
-  unlock.addEventListener('submit', async event => {
-    event.preventDefault();
-    unlockMsg.textContent = 'Checking…';
-    const message = await checkPasscode(passcode.value);
-    if (message) { unlockMsg.textContent = message; return; }
-    passcode.value = '';
-    unlock.hidden = true;
-    startRefresh(readStorage(PASSCODE_KEY));
-  });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   initNotes();
-  initRefreshButton();
   initRangePage({ render, errorEl: document.getElementById('charts') });
 });
 </script>

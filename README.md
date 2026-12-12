@@ -27,13 +27,22 @@ Set once from `worker/` with `npx wrangler secret put <NAME>`:
 
 ## Deploying the worker
 
+Push to main. When `worker/` or `common.js` changed, `.github/workflows/deploy-worker.yml` runs the tests and, if they
+pass, deploys the worker. There is no review step, so a push goes live. "Run workflow" on the Actions tab deploys main
+as it is. Push a worker change, and wait for its deploy, before pushing a page change that needs it.
+
+Collaborators need no Cloudflare login to deploy. Worker secrets, KV namespaces and the worker's logs still need the
+owner of the Cloudflare account.
+
+The workflow uses one repo secret, `CLOUDFLARE_API_TOKEN`: a token made from Cloudflare's "Edit Cloudflare Workers"
+template, limited to that account.
+
+The owner can also deploy by hand, from a folder that has main's code:
+
 ```
 cd worker
 npx wrangler deploy
 ```
-
-Deploy from the folder that has the code you want live (main, not an old worktree). Deploy a worker change
-before pushing a page change that needs it.
 
 ## Nightly fetch
 
@@ -58,5 +67,5 @@ before pushing a page change that needs it.
 
 1. Add them to `USERS` in `fetch-data.js` (username, display name, the habit's title on lifeofdiscipline.com). The
    username becomes their ID in Grind Grid and never changes, even if they change it on the site.
-2. Add the same username to `USERNAMES` in `worker/worker.js`, then deploy the worker.
+2. Add the same username to `USERNAMES` in `worker/worker.js`. Pushing it to main deploys the worker.
 3. Give them a colour in `USER_COLORS` at the top of `calendar.js` (it has 4).

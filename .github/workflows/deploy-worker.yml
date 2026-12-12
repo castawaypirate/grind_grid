@@ -1,0 +1,39 @@
+name: Deploy Worker
+
+# Puts the worker live whenever its code changes on main, so a collaborator needs no access to the Cloudflare account.
+# common.js is here because worker.js imports it. "Run workflow" on the Actions tab deploys main as it is.
+on:
+  push:
+    branches: [main]
+    paths:
+      - worker/**
+      - common.js
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, so an older one never finishes last.
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # main, not the SHA that started the run: a run queued behind another, or run again later, deploys the latest code.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: node --test
+      # The worker's own secrets (GITHUB_TOKEN, NOTES_PASSCODE) stay in Cloudflare: a deploy keeps them.
+      - run: npx --yes wrangler@4 deploy
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

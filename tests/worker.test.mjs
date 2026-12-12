@@ -303,3 +303,36 @@ test('scheduled throws when GitHub refuses, so the run shows as failed in the wo
   gh.override = () => new Response('{"message":"Resource not accessible by personal access token"}', { status: 403 });
   await assert.rejects(worker.scheduled({ cron: '7 22 * * *' }, makeEnv()), { message: /HTTP 403 .*Resource not accessible/ });
 });
+
+// --- Refresh now ---
+
+test('POST /refresh starts fetch.yml at once, with the passcode', async () => {
+  const gh = fakeGitHub();
+  gh.override = () => new Response(null, { status: 204 });
+  const env = makeEnv();
+  const r = await call(worker, env, 'POST', '/refresh');
+  assert.equal(r.status, 202);
+  const req = gh.requests.at(-1);
+  assert.equal(req.method, 'POST');
+  assert.equal(req.url, 'https://api.github.com/repos/castawaypirate/grind_grid/actions/workflows/fetch.yml/dispatches');
+  assert.equal(req.headers.Authorization, 'Bearer token');
+  assert.deepEqual(JSON.parse(req.body), { ref: 'main', inputs: { random_delay: 'false' } });
+});
+
+test('POST /refresh needs the passcode and the limiter, and dispatches nothing otherwise', async () => {
+  const gh = fakeGitHub();
+  gh.override = () => new Response(null, { status: 204 });
+  const env = makeEnv();
+  assert.equal((await call(worker, env, 'POST', '/refresh', undefined, { passcode: 'nope' })).status, 401);
+  env.PASSCODE_LIMITER = { limit: async () => ({ success: false }) };
+  assert.equal((await call(worker, env, 'POST', '/refresh')).status, 429);
+  assert.equal(gh.requests.length, 0);
+});
+
+test('POST /refresh reports a refused dispatch as 502', async t => {
+  quiet(t);
+  const gh = fakeGitHub();
+  gh.override = () => new Response('{"message":"Resource not accessible by personal access token"}', { status: 403 });
+  const r = await call(worker, makeEnv(), 'POST', '/refresh');
+  assert.deepEqual([r.status, r.json], [502, { error: 'Could not reach GitHub' }]);
+});

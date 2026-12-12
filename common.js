@@ -18,6 +18,8 @@ const CUSTOM_MONTHS_AHEAD = 3;
 const API_URL = 'https://grind-grid-worker.castawayfocuspirate-a34.workers.dev';
 const PASSCODE_KEY = 'grindgrid.notesPasscode';
 const TOAST_MS = 5000;
+// One per page load: a reload gets a new value, so the Pages CDN can't serve the previous data.json.
+const PAGE_LOAD_TS = Date.now();
 // The worker allows a few passcode tries a minute (worker/wrangler.toml) and answers 429 after that.
 const TOO_MANY_TRIES = 'Too many tries, wait a minute';
 const MEETINGS_LOAD_TIMEOUT_MS = 5000;
@@ -381,7 +383,7 @@ function renderLegend(chart, legendEl) {
 // Loads data.json into jsonData and DATA_START.
 // data.json has each user's dailyMinutes; the pages use user.daily, the same days in hours.
 async function loadData() {
-  const res = await fetch('data.json');
+  const res = await fetch('data.json?t=' + PAGE_LOAD_TS);
   if (!res.ok) throw new Error('Failed to load data.json');
   jsonData = await res.json();
 

@@ -390,6 +390,24 @@ async function handleGoalSave(request, env) {
   return json(request, 200, { ok: true, goals: saved[username] || [] });
 }
 
+// Starts fetch.yml on main. randomDelay is the nightly run's 0-4 h wait; a manual refresh passes false.
+async function startFetch(env, randomDelay) {
+  const res = await fetch(FETCH_WORKFLOW_URL, {
+    method: 'POST',
+    headers: { ...githubHeaders(env), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: BRANCH, inputs: { random_delay: String(randomDelay) } })
+  });
+  if (!res.ok) {
+    throw new GitHubError('Starting the fetch failed: HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
+  }
+}
+
+// The passcode-protected "Refresh now" button: 202 means GitHub accepted the dispatch.
+async function handleRefresh(request, env) {
+  await startFetch(env, false);
+  return json(request, 202, { ok: true, requestedAt: new Date().toISOString() });
+}
+
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
@@ -415,7 +433,8 @@ export default {
         '/notes': handleSave,
         '/meetings': handleMeetingSave,
         '/goals': handleGoalSave,
-        '/verify': () => json(request, 200, { ok: true })
+        '/verify': () => json(request, 200, { ok: true }),
+        '/refresh': handleRefresh
       };
       const handler = request.method === 'POST' && Object.hasOwn(handlers, pathname) ? handlers[pathname] : null;
       if (!handler) return json(request, 404, { error: 'Not found' });
@@ -439,11 +458,6 @@ export default {
   // random_delay keeps the random wait before the requests to lifeofdiscipline.com. GITHUB_TOKEN needs the Actions
   // permission (read and write) for this. If it fails, fetch.yml's backup schedule fetches later that morning.
   async scheduled(_controller, env) {
-    const res = await fetch(FETCH_WORKFLOW_URL, {
-      method: 'POST',
-      headers: { ...githubHeaders(env), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ref: BRANCH, inputs: { random_delay: 'true' } })
-    });
-    if (!res.ok) throw new Error('Starting the nightly fetch failed: HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
+    await startFetch(env, true);
   }
 };
